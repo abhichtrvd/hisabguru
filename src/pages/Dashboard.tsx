@@ -32,6 +32,12 @@ export default function Dashboard() {
     selectedInvoice ? { invoiceId: selectedInvoice as any } : "skip"
   );
 
+  // Define isSuperAdmin early and call all hooks unconditionally BEFORE any returns
+  const isSuperAdmin = user?.email === "abhichtrvd@gmail.com";
+  const pendingUsers = useQuery(api.userApprovals.listPendingUsers, isSuperAdmin ? {} : "skip");
+  const approveUser = useMutation(api.userApprovals.approveUser);
+  const rejectUser = useMutation(api.userApprovals.rejectUser);
+
   useEffect(() => {
     if (user === null) {
       navigate("/auth");
@@ -45,12 +51,6 @@ export default function Dashboard() {
       </div>
     );
   }
-
-  const isSuperAdmin = user?.email === "abhichtrvd@gmail.com";
-  
-  const pendingUsers = useQuery(api.userApprovals.listPendingUsers, isSuperAdmin ? {} : "skip");
-  const approveUser = useMutation(api.userApprovals.approveUser);
-  const rejectUser = useMutation(api.userApprovals.rejectUser);
 
   const draftInvoices = invoices?.filter((inv) => inv.status === "draft") || [];
   const finalizedInvoices = invoices?.filter((inv) => inv.status === "finalized") || [];
