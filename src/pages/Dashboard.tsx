@@ -1,6 +1,8 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/hooks/use-auth";
 import { api } from "@/convex/_generated/api";
 import { useQuery, useMutation } from "convex/react";
@@ -470,25 +472,41 @@ export default function Dashboard() {
             <Card>
               <CardHeader>
                 <CardTitle>All Company Accounts</CardTitle>
-                <CardDescription>View data for all registered companies</CardDescription>
+                <CardDescription>Select a company to view their saved calculations</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {allWorkspaces.map((ws) => (
-                    <Card
-                      key={ws._id}
-                      className="cursor-pointer transition-all hover:border-primary/50"
-                      onClick={() => setSelectedWorkspaceId(ws._id)}
+                <div className="flex gap-2 items-end">
+                  <div className="flex-1">
+                    <Label htmlFor="company-select">Select Company</Label>
+                    <Select
+                      value={selectedWorkspaceId || ""}
+                      onValueChange={(value) => setSelectedWorkspaceId(value)}
                     >
-                      <CardContent className="pt-6">
-                        <div>
-                          <p className="font-semibold">{ws.companyName || ws.name}</p>
-                          <p className="text-sm text-muted-foreground">Workspace: {ws.name}</p>
-                          <p className="text-xs text-muted-foreground capitalize">{ws.plan} plan</p>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
+                      <SelectTrigger id="company-select">
+                        <SelectValue placeholder="Choose a company..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {allWorkspaces.map((ws) => (
+                          <SelectItem key={ws._id} value={ws._id}>
+                            {ws.companyName || ws.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button
+                    onClick={() => {
+                      if (selectedWorkspaceId) {
+                        // Trigger the dialog by ensuring selectedWorkspaceId is set
+                        setSelectedWorkspaceId(selectedWorkspaceId);
+                      } else {
+                        toast.error("Please select a company first");
+                      }
+                    }}
+                    disabled={!selectedWorkspaceId}
+                  >
+                    View Data
+                  </Button>
                 </div>
               </CardContent>
             </Card>
@@ -604,15 +622,19 @@ export default function Dashboard() {
               
               <Card>
                 <CardHeader>
-                  <CardTitle>Recent Invoices</CardTitle>
+                  <CardTitle>Recent Calculations</CardTitle>
                 </CardHeader>
                 <CardContent>
                   {selectedWorkspaceData.invoices.length === 0 ? (
-                    <p className="text-center text-muted-foreground py-4">No invoices yet</p>
+                    <p className="text-center text-muted-foreground py-4">No calculations yet</p>
                   ) : (
                     <div className="space-y-2">
                       {selectedWorkspaceData.invoices.slice(0, 5).map((invoice) => (
-                        <div key={invoice._id} className="flex justify-between p-3 border rounded">
+                        <div 
+                          key={invoice._id} 
+                          className="flex justify-between p-3 border rounded cursor-pointer hover:bg-accent transition-colors"
+                          onClick={() => setSelectedInvoice(invoice._id)}
+                        >
                           <div>
                             <p className="font-semibold">{invoice.invoiceNo}</p>
                             <p className="text-sm text-muted-foreground">{invoice.customerName}</p>

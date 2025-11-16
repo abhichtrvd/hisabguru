@@ -175,6 +175,13 @@ export default function Calculator() {
       return;
     }
 
+    // Validate that all items have product name and pack size
+    const invalidItems = lineItems.filter(item => !item.productName.trim() || !item.packSize.trim());
+    if (invalidItems.length > 0) {
+      toast.error("All items must have a product name and pack size");
+      return;
+    }
+
     setIsSaving(true);
     try {
       // Calculate results first
