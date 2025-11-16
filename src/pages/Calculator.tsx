@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/hooks/use-auth";
-import { calculateLineItem, calculateInvoiceTotals, roundToTwo } from "@/utils/invoiceCalculations";
+import { calculateLineItem, calculateInvoiceTotals, roundToTwo, calculateDP, calculateInferredAdditionalDiscount } from "@/utils/invoiceCalculations";
 import { Plus, Trash2, Calculator as CalcIcon } from "lucide-react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router";
@@ -30,6 +30,8 @@ interface LineItem {
   additionalDiscAmount?: number;
   taxRate: number;
   profitMarginPct?: number;
+  reverseCalcMode?: boolean;
+  targetNetTaxable?: number;
 }
 
 export default function Calculator() {
@@ -75,8 +77,67 @@ export default function Calculator() {
     ));
   };
 
+  const toggleReverseCalc = (id: string) => {
+    setLineItems(lineItems.map(item => {
+      if (item.id === id) {
+        return { ...item, reverseCalcMode: !item.reverseCalcMode };
+      }
+      return item;
+    }));
+  };
+
   const calculateResults = () => {
     return lineItems.map(item => {
+      // If reverse calc mode is enabled and target net taxable is provided
+      if (item.reverseCalcMode && item.targetNetTaxable !== undefined) {
+        const dp = calculateDP(
+          item.mrp,
+          item.dealerDiscountType,
+          item.dealerDiscountPct,
+          item.dealerDiscountAmount
+        );
+        const orderAmount = roundToTwo(dp * item.qty);
+        
+        let schemeDiscountTotal = 0;
+        if (item.schemeDiscType === "percent" && item.schemeDiscPct !== undefined) {
+          schemeDiscountTotal = roundToTwo(orderAmount * item.schemeDiscPct / 100);
+        } else if (item.schemeDiscType === "amount" && item.schemeDiscAmount !== undefined) {
+          schemeDiscountTotal = roundToTwo(item.schemeDiscAmount);
+        }
+
+        // Calculate inferred additional discount
+        const inferred = calculateInferredAdditionalDiscount(
+          orderAmount,
+          schemeDiscountTotal,
+          item.targetNetTaxable
+        );
+
+        // Use the inferred values for calculation
+        const result = calculateLineItem({
+          mrp: item.mrp,
+          dealerDiscountType: item.dealerDiscountType,
+          dealerDiscountPct: item.dealerDiscountPct,
+          dealerDiscountAmount: item.dealerDiscountAmount,
+          qty: item.qty,
+          schemeDiscType: item.schemeDiscType,
+          schemeDiscPct: item.schemeDiscPct,
+          schemeDiscAmount: item.schemeDiscAmount,
+          additionalDiscType: "amount",
+          additionalDiscAmount: inferred.amount,
+          taxRate: item.taxRate,
+          enableCgstSgst,
+          profitMarginPct: item.profitMarginPct,
+        });
+
+        return {
+          ...item,
+          ...result,
+          inferredAdditionalDiscPct: inferred.percent,
+          inferredAdditionalDiscAmount: inferred.amount,
+        } as LineItem & typeof result & { inferredAdditionalDiscPct: number; inferredAdditionalDiscAmount: number };
+      }
+
+      // Normal calculation
       const result = calculateLineItem({
         mrp: item.mrp,
         dealerDiscountType: item.dealerDiscountType,
@@ -97,7 +158,7 @@ export default function Calculator() {
       return {
         ...item,
         ...result,
-      };
+      } as LineItem & typeof result;
     });
   };
 
@@ -197,13 +258,22 @@ export default function Calculator() {
                     <CardHeader className="pb-3">
                       <div className="flex items-center justify-between">
                         <CardTitle className="text-lg">Line Item #{index + 1}</CardTitle>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => removeLineItem(item.id)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant={item.reverseCalcMode ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => toggleReverseCalc(item.id)}
+                          >
+                            {item.reverseCalcMode ? "Reverse Calc ON" : "Reverse Calc OFF"}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => removeLineItem(item.id)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </div>
                     </CardHeader>
                     <CardContent>
@@ -329,47 +399,66 @@ export default function Calculator() {
                           />
                         </div>
 
-                        {/* Additional Discount */}
-                        <div>
-                          <Label>Additional Disc Type</Label>
-                          <Select
-                            value={item.additionalDiscType}
-                            onValueChange={(val: "percent" | "amount") => 
-                              updateLineItem(item.id, { additionalDiscType: val })
-                            }
-                          >
-                            <SelectTrigger>
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="percent">Percent (%)</SelectItem>
-                              <SelectItem value="amount">Amount (₹)</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div>
-                          <Label>
-                            {item.additionalDiscType === "percent" ? "Additional Disc (%)" : "Additional Disc (₹)"}
-                          </Label>
-                          <Input
-                            type="number"
-                            step="0.01"
-                            value={
-                              item.additionalDiscType === "percent"
-                                ? item.additionalDiscPct || ""
-                                : item.additionalDiscAmount || ""
-                            }
-                            onChange={(e) => {
-                              const val = parseFloat(e.target.value) || 0;
-                              updateLineItem(item.id, 
-                                item.additionalDiscType === "percent"
-                                  ? { additionalDiscPct: val }
-                                  : { additionalDiscAmount: val }
-                              );
-                            }}
-                            placeholder="0"
-                          />
-                        </div>
+                        {/* Additional Discount - Modified for reverse calc */}
+                        {!item.reverseCalcMode ? (
+                          <>
+                            <div>
+                              <Label>Additional Disc Type</Label>
+                              <Select
+                                value={item.additionalDiscType}
+                                onValueChange={(val: "percent" | "amount") => 
+                                  updateLineItem(item.id, { additionalDiscType: val })
+                                }
+                              >
+                                <SelectTrigger>
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="percent">Percent (%)</SelectItem>
+                                  <SelectItem value="amount">Amount (₹)</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div>
+                              <Label>
+                                {item.additionalDiscType === "percent" ? "Additional Disc (%)" : "Additional Disc (₹)"}
+                              </Label>
+                              <Input
+                                type="number"
+                                step="0.01"
+                                value={
+                                  item.additionalDiscType === "percent"
+                                    ? item.additionalDiscPct || ""
+                                    : item.additionalDiscAmount || ""
+                                }
+                                onChange={(e) => {
+                                  const val = parseFloat(e.target.value) || 0;
+                                  updateLineItem(item.id, 
+                                    item.additionalDiscType === "percent"
+                                      ? { additionalDiscPct: val }
+                                      : { additionalDiscAmount: val }
+                                  );
+                                }}
+                                placeholder="0"
+                              />
+                            </div>
+                          </>
+                        ) : (
+                          <div className="col-span-2">
+                            <Label>Target Net Taxable (₹)</Label>
+                            <Input
+                              type="number"
+                              step="0.01"
+                              value={item.targetNetTaxable || ""}
+                              onChange={(e) => updateLineItem(item.id, { targetNetTaxable: parseFloat(e.target.value) || 0 })}
+                              placeholder="Enter net taxable to calculate discount"
+                              className="border-primary"
+                            />
+                            <p className="text-xs text-muted-foreground mt-1">
+                              Enter the net taxable amount to calculate additional discount backwards
+                            </p>
+                          </div>
+                        )}
 
                         {/* Tax & Profit */}
                         <div>
@@ -435,6 +524,17 @@ export default function Calculator() {
                                 <p className="text-muted-foreground">Suggested Price</p>
                                 <p className="font-semibold text-green-600">₹{results[index].suggestedPrice!.toFixed(2)}</p>
                               </div>
+                            )}
+                            
+                            {item.reverseCalcMode && 'inferredAdditionalDiscPct' in results[index] && (
+                              <>
+                                <div className="col-span-2 bg-primary/5 p-2 rounded">
+                                  <p className="text-muted-foreground">Calculated Additional Disc</p>
+                                  <p className="font-semibold text-primary">
+                                    {(results[index] as any).inferredAdditionalDiscPct.toFixed(2)}% (₹{(results[index] as any).inferredAdditionalDiscAmount.toFixed(2)})
+                                  </p>
+                                </div>
+                              </>
                             )}
                           </div>
                         </div>
