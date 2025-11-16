@@ -19,6 +19,7 @@ interface LineItem {
   id: string;
   productName: string;
   packSize: string;
+  companyName: string;
   mrp: number;
   dealerDiscountType: "percent" | "amount";
   dealerDiscountPct?: number;
@@ -58,6 +59,7 @@ export default function Calculator() {
       id: Math.random().toString(36).substr(2, 9),
       productName: "",
       packSize: "",
+      companyName: "",
       mrp: 0,
       dealerDiscountType: "percent",
       dealerDiscountPct: 0,
@@ -175,10 +177,10 @@ export default function Calculator() {
       return;
     }
 
-    // Validate that all items have product name and pack size
-    const invalidItems = lineItems.filter(item => !item.productName.trim() || !item.packSize.trim());
+    // Validate that all items have product name, pack size, and company name
+    const invalidItems = lineItems.filter(item => !item.productName.trim() || !item.packSize.trim() || !item.companyName.trim());
     if (invalidItems.length > 0) {
-      toast.error("All items must have a product name and pack size");
+      toast.error("All items must have a product name, pack size, and company name");
       return;
     }
 
@@ -410,6 +412,14 @@ export default function Calculator() {
                             value={item.packSize}
                             onChange={(e) => updateLineItem(item.id, { packSize: e.target.value })}
                             placeholder="e.g., 10x10"
+                          />
+                        </div>
+                        <div>
+                          <Label>Company Name</Label>
+                          <Input
+                            value={item.companyName}
+                            onChange={(e) => updateLineItem(item.id, { companyName: e.target.value })}
+                            placeholder="Enter company name"
                           />
                         </div>
                         <div>
