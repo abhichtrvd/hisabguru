@@ -103,16 +103,16 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col p-4">
 
       
       {/* Auth Content */}
       <div className="flex-1 flex items-center justify-center">
-        <div className="flex items-center justify-center h-full flex-col">
-        <Card className="min-w-[350px] pb-0 border shadow-md">
+        <div className="flex items-center justify-center h-full flex-col w-full max-w-md">
+        <Card className="w-full pb-0 border shadow-md">
           {step === "signIn" ? (
             <>
-              <CardHeader className="text-center">
+              <CardHeader className="text-center px-4 md:px-6">
               <div className="flex justify-center">
                     <img
                       src="./logo.svg"
@@ -124,12 +124,12 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                     />
                   </div>
                 <CardTitle className="text-xl">Get Started</CardTitle>
-                <CardDescription>
+                <CardDescription className="text-sm">
                   Enter your email to log in or sign up
                 </CardDescription>
               </CardHeader>
               <form onSubmit={handleEmailSubmit}>
-                <CardContent>
+                <CardContent className="px-4 md:px-6">
                   
                   <div className="relative flex items-center gap-2">
                     <div className="relative flex-1">
@@ -148,6 +148,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                       variant="outline"
                       size="icon"
                       disabled={isLoading}
+                      className="shrink-0"
                     >
                       {isLoading ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -188,18 +189,18 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
             </>
           ) : (
             <>
-              <CardHeader className="text-center mt-4">
+              <CardHeader className="text-center mt-4 px-4 md:px-6">
                 <CardTitle>Check your email</CardTitle>
-                <CardDescription>
+                <CardDescription className="text-sm break-words">
                   We've sent a code to {step.email}
                 </CardDescription>
               </CardHeader>
               <form onSubmit={handleOtpSubmit}>
-                <CardContent className="pb-4">
+                <CardContent className="pb-4 px-4 md:px-6">
                   <input type="hidden" name="email" value={step.email} />
                   <input type="hidden" name="code" value={otp} />
 
-                  <div className="flex justify-center">
+                  <div className="flex justify-center overflow-x-auto">
                     <InputOTP
                       value={otp}
                       onChange={setOtp}
@@ -207,7 +208,6 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                       disabled={isLoading}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && otp.length === 6 && !isLoading) {
-                          // Find the closest form and submit it
                           const form = (e.target as HTMLElement).closest("form");
                           if (form) {
                             form.requestSubmit();
@@ -238,7 +238,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                     </Button>
                   </p>
                 </CardContent>
-                <CardFooter className="flex-col gap-2">
+                <CardFooter className="flex-col gap-2 px-4 md:px-6">
                   <Button
                     type="submit"
                     className="w-full"
@@ -270,7 +270,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
             </>
           )}
 
-          <div className="py-4 px-6 text-xs text-center text-muted-foreground bg-muted border-t rounded-b-lg">
+          <div className="py-4 px-4 md:px-6 text-xs text-center text-muted-foreground bg-muted border-t rounded-b-lg">
             Secured by{" "}
             <a
               href="https://vly.ai"
