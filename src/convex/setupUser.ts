@@ -11,6 +11,9 @@ export const ensureWorkspace = mutation({
     if (user.email === "abhichtrvd@gmail.com" && user.role !== "admin") {
       await ctx.db.patch(user._id, {
         role: "admin",
+        isApproved: true,
+        approvedBy: user._id,
+        approvedAt: Date.now(),
       });
       
       // Create workspace if doesn't exist
@@ -37,8 +40,16 @@ export const ensureWorkspace = mutation({
       }
     }
 
-    // Auto-create workspace for new users
-    if (user && !user.workspaceId && !user.isAnonymous) {
+    // For new users (not super admin), mark as pending approval
+    if (user && user.email !== "abhichtrvd@gmail.com" && user.isApproved === undefined && !user.isAnonymous) {
+      await ctx.db.patch(user._id, {
+        isApproved: false,
+        role: "viewer",
+      });
+    }
+
+    // Auto-create workspace for approved users
+    if (user && !user.workspaceId && !user.isAnonymous && user.isApproved === true) {
       const workspaceId = await ctx.db.insert("workspaces", {
         name: `${user.name || user.email || "My"} Workspace`,
         ownerId: user._id,

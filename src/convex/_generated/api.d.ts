@@ -23,6 +23,7 @@ import type * as invoices from "../invoices.js";
 import type * as products from "../products.js";
 import type * as settings from "../settings.js";
 import type * as setupUser from "../setupUser.js";
+import type * as userApprovals from "../userApprovals.js";
 import type * as users from "../users.js";
 import type * as workspaces from "../workspaces.js";
 
@@ -45,6 +46,7 @@ declare const fullApi: ApiFromModules<{
   products: typeof products;
   settings: typeof settings;
   setupUser: typeof setupUser;
+  userApprovals: typeof userApprovals;
   users: typeof users;
   workspaces: typeof workspaces;
 }>;

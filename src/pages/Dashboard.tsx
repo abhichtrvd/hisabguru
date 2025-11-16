@@ -50,6 +50,10 @@ export default function Dashboard() {
   const finalizedInvoices = invoices?.filter((inv) => inv.status === "finalized") || [];
   const paidInvoices = invoices?.filter((inv) => inv.status === "paid") || [];
   const isSuperAdmin = user.email === "abhichtrvd@gmail.com";
+  
+  const pendingUsers = useQuery(api.userApprovals.listPendingUsers, isSuperAdmin ? {} : "skip");
+  const approveUser = useMutation(api.userApprovals.approveUser);
+  const rejectUser = useMutation(api.userApprovals.rejectUser);
 
   const handleSwitchWorkspace = async (workspaceId: string) => {
     try {
@@ -372,6 +376,60 @@ export default function Dashboard() {
               </CardContent>
             </Card>
           </div>
+
+          {/* Pending User Approvals - Super Admin Only */}
+          {isSuperAdmin && pendingUsers && pendingUsers.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Pending User Approvals</CardTitle>
+                <CardDescription>New users waiting for approval</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {pendingUsers.map((pendingUser) => (
+                    <div key={pendingUser._id} className="flex items-center justify-between p-4 border rounded-lg">
+                      <div>
+                        <p className="font-semibold">{pendingUser.name || pendingUser.email || "Unknown User"}</p>
+                        <p className="text-sm text-muted-foreground">{pendingUser.email}</p>
+                        <p className="text-xs text-muted-foreground">
+                          Registered: {new Date(pendingUser._creationTime).toLocaleString()}
+                        </p>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          onClick={async () => {
+                            try {
+                              await approveUser({ userId: pendingUser._id });
+                              toast.success("User approved successfully");
+                            } catch (error) {
+                              toast.error("Failed to approve user");
+                            }
+                          }}
+                        >
+                          Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={async () => {
+                            try {
+                              await rejectUser({ userId: pendingUser._id });
+                              toast.success("User rejected");
+                            } catch (error) {
+                              toast.error("Failed to reject user");
+                            }
+                          }}
+                        >
+                          Reject
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           {/* Available Workspaces */}
           {workspaces && workspaces.length > 1 && (

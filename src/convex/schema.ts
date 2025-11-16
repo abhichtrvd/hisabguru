@@ -42,8 +42,12 @@ const schema = defineSchema(
       isAnonymous: v.optional(v.boolean()),
       role: roleValidator,
       workspaceId: v.optional(v.id("workspaces")),
+      isApproved: v.optional(v.boolean()),
+      approvedBy: v.optional(v.id("users")),
+      approvedAt: v.optional(v.number()),
     }).index("email", ["email"])
-      .index("by_workspace", ["workspaceId"]),
+      .index("by_workspace", ["workspaceId"])
+      .index("by_approval_status", ["isApproved"]),
 
     // Workspaces for multi-tenancy
     workspaces: defineTable({
