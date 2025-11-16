@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/use-auth";
 import { api } from "@/convex/_generated/api";
 import { useQuery, useMutation } from "convex/react";
@@ -10,7 +11,6 @@ import { useEffect } from "react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
-import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
@@ -18,7 +18,7 @@ export default function Dashboard() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   
-  // Define isSuperAdmin early and call all hooks unconditionally BEFORE any returns
+  // Define isSuperAdmin early before using it in queries
   const isSuperAdmin = user?.email === "abhichtrvd@gmail.com";
   
   const workspace = useQuery(api.workspaces.getCurrent, {});
@@ -31,9 +31,6 @@ export default function Dashboard() {
   const switchWorkspace = useMutation(api.workspaces.switchWorkspace);
   const resetWorkspaceData = useMutation(api.workspaces.resetWorkspaceData);
   const updateCompanyName = useMutation(api.workspaces.updateCompanyName);
-  const pendingUsers = useQuery(api.userApprovals.listPendingUsers, isSuperAdmin ? {} : "skip");
-  const approveUser = useMutation(api.userApprovals.approveUser);
-  const rejectUser = useMutation(api.userApprovals.rejectUser);
   
   const [selectedInvoice, setSelectedInvoice] = useState<string | null>(null);
   const [isResetting, setIsResetting] = useState(false);
@@ -50,6 +47,10 @@ export default function Dashboard() {
     api.workspaces.getWorkspaceData,
     selectedWorkspaceId ? { workspaceId: selectedWorkspaceId as any } : "skip"
   );
+
+  const pendingUsers = useQuery(api.userApprovals.listPendingUsers, isSuperAdmin ? {} : "skip");
+  const approveUser = useMutation(api.userApprovals.approveUser);
+  const rejectUser = useMutation(api.userApprovals.rejectUser);
 
   useEffect(() => {
     if (user === null) {
