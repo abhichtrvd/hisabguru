@@ -2,42 +2,189 @@ import { authTables } from "@convex-dev/auth/server";
 import { defineSchema, defineTable } from "convex/server";
 import { Infer, v } from "convex/values";
 
-// default user roles. can add / remove based on the project as needed
+// default user roles
 export const ROLES = {
   ADMIN: "admin",
-  USER: "user",
-  MEMBER: "member",
+  SALES: "sales",
+  VIEWER: "viewer",
 } as const;
 
 export const roleValidator = v.union(
   v.literal(ROLES.ADMIN),
-  v.literal(ROLES.USER),
-  v.literal(ROLES.MEMBER),
+  v.literal(ROLES.SALES),
+  v.literal(ROLES.VIEWER),
 );
 export type Role = Infer<typeof roleValidator>;
 
+// Invoice status
+export const invoiceStatusValidator = v.union(
+  v.literal("draft"),
+  v.literal("finalized"),
+  v.literal("sent"),
+  v.literal("paid"),
+);
+
+// Discount type
+export const discountTypeValidator = v.union(
+  v.literal("percent"),
+  v.literal("amount"),
+);
+
 const schema = defineSchema(
   {
-    // default auth tables using convex auth.
-    ...authTables, // do not remove or modify
+    ...authTables,
 
-    // the users table is the default users table that is brought in by the authTables
     users: defineTable({
-      name: v.optional(v.string()), // name of the user. do not remove
-      image: v.optional(v.string()), // image of the user. do not remove
-      email: v.optional(v.string()), // email of the user. do not remove
-      emailVerificationTime: v.optional(v.number()), // email verification time. do not remove
-      isAnonymous: v.optional(v.boolean()), // is the user anonymous. do not remove
+      name: v.optional(v.string()),
+      image: v.optional(v.string()),
+      email: v.optional(v.string()),
+      emailVerificationTime: v.optional(v.number()),
+      isAnonymous: v.optional(v.boolean()),
+      role: v.optional(roleValidator),
+    }).index("email", ["email"]),
 
-      role: v.optional(roleValidator), // role of the user. do not remove
-    }).index("email", ["email"]), // index for the email. do not remove or modify
+    // Products catalog
+    products: defineTable({
+      productId: v.string(), // SKU
+      productName: v.string(),
+      packSize: v.string(),
+      mrp: v.number(),
+      defaultDealerDiscountPct: v.optional(v.number()),
+      defaultTaxRate: v.optional(v.number()),
+      isActive: v.boolean(),
+      createdBy: v.id("users"),
+    })
+      .index("by_product_id", ["productId"])
+      .index("by_created_by", ["createdBy"]),
 
-    // add other tables here
+    // Customers
+    customers: defineTable({
+      name: v.string(),
+      gstin: v.optional(v.string()),
+      email: v.optional(v.string()),
+      phone: v.optional(v.string()),
+      address: v.optional(v.string()),
+      isActive: v.boolean(),
+      createdBy: v.id("users"),
+    })
+      .index("by_created_by", ["createdBy"])
+      .index("by_gstin", ["gstin"]),
 
-    // tableName: defineTable({
-    //   ...
-    //   // table fields
-    // }).index("by_field", ["field"])
+    // Invoices
+    invoices: defineTable({
+      invoiceNo: v.string(),
+      customerId: v.optional(v.id("customers")),
+      customerName: v.string(),
+      customerGstin: v.optional(v.string()),
+      salesperson: v.optional(v.string()),
+      invoiceDate: v.number(),
+      status: invoiceStatusValidator,
+      currency: v.string(), // default "INR"
+      notes: v.optional(v.string()),
+      
+      // Totals
+      netTaxableTotal: v.number(),
+      taxTotal: v.number(),
+      roundOffAdjustment: v.number(),
+      grandTotal: v.number(),
+      
+      // Tax breakdown
+      taxBreakdown: v.array(
+        v.object({
+          taxRate: v.number(),
+          taxAmount: v.number(),
+        })
+      ),
+      
+      createdBy: v.id("users"),
+      lastEditedBy: v.optional(v.id("users")),
+      version: v.number(),
+    })
+      .index("by_invoice_no", ["invoiceNo"])
+      .index("by_customer", ["customerId"])
+      .index("by_created_by", ["createdBy"])
+      .index("by_status", ["status"]),
+
+    // Invoice line items
+    invoiceItems: defineTable({
+      invoiceId: v.id("invoices"),
+      lineNumber: v.number(),
+      
+      // Product info
+      productId: v.optional(v.string()),
+      productName: v.string(),
+      packSize: v.string(),
+      
+      // Pricing
+      mrp: v.number(),
+      dealerDiscountType: discountTypeValidator,
+      dealerDiscountPct: v.optional(v.number()),
+      dealerDiscountAmount: v.optional(v.number()),
+      dp: v.number(), // computed or manual
+      dpManualOverride: v.boolean(),
+      
+      qty: v.number(),
+      orderAmount: v.number(),
+      
+      // Discounts
+      schemeDiscType: discountTypeValidator,
+      schemeDiscPct: v.optional(v.number()),
+      schemeDiscAmount: v.optional(v.number()),
+      schemeDiscountTotal: v.number(),
+      
+      additionalDiscType: discountTypeValidator,
+      additionalDiscPct: v.optional(v.number()),
+      additionalDiscAmount: v.optional(v.number()),
+      additionalDiscountTotal: v.number(),
+      
+      // Net and tax
+      netTaxable: v.number(),
+      taxRate: v.number(),
+      taxAmount: v.number(),
+      cgst: v.optional(v.number()),
+      sgst: v.optional(v.number()),
+      
+      lineTotal: v.number(),
+      
+      // Profit margin
+      profitMarginPct: v.optional(v.number()),
+      suggestedPrice: v.optional(v.number()),
+      
+      notes: v.optional(v.string()),
+    })
+      .index("by_invoice", ["invoiceId"])
+      .index("by_invoice_and_line", ["invoiceId", "lineNumber"]),
+
+    // Invoice history for audit trail
+    invoiceHistory: defineTable({
+      invoiceId: v.id("invoices"),
+      version: v.number(),
+      changeType: v.string(), // "created", "edited", "status_changed", "dp_override", etc.
+      changeDescription: v.string(),
+      changedBy: v.id("users"),
+      timestamp: v.number(),
+      previousData: v.optional(v.any()),
+    }).index("by_invoice", ["invoiceId"]),
+
+    // Invoice templates
+    invoiceTemplates: defineTable({
+      name: v.string(),
+      customerId: v.optional(v.id("customers")),
+      templateData: v.any(), // stores line items structure
+      createdBy: v.id("users"),
+    }).index("by_created_by", ["createdBy"]),
+
+    // App settings
+    settings: defineTable({
+      userId: v.id("users"),
+      defaultCurrency: v.string(),
+      defaultTaxRate: v.number(),
+      enableCgstSgstSplit: v.boolean(),
+      roundingPolicy: v.string(), // "nearest_rupee", "two_decimals"
+      companyName: v.optional(v.string()),
+      companyGstin: v.optional(v.string()),
+      companyAddress: v.optional(v.string()),
+    }).index("by_user", ["userId"]),
   },
   {
     schemaValidation: false,
