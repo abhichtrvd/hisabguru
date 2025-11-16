@@ -46,14 +46,15 @@ export default function Dashboard() {
     );
   }
 
-  const draftInvoices = invoices?.filter((inv) => inv.status === "draft") || [];
-  const finalizedInvoices = invoices?.filter((inv) => inv.status === "finalized") || [];
-  const paidInvoices = invoices?.filter((inv) => inv.status === "paid") || [];
   const isSuperAdmin = user.email === "abhichtrvd@gmail.com";
   
   const pendingUsers = useQuery(api.userApprovals.listPendingUsers, isSuperAdmin ? {} : "skip");
   const approveUser = useMutation(api.userApprovals.approveUser);
   const rejectUser = useMutation(api.userApprovals.rejectUser);
+
+  const draftInvoices = invoices?.filter((inv) => inv.status === "draft") || [];
+  const finalizedInvoices = invoices?.filter((inv) => inv.status === "finalized") || [];
+  const paidInvoices = invoices?.filter((inv) => inv.status === "paid") || [];
 
   const handleSwitchWorkspace = async (workspaceId: string) => {
     try {
