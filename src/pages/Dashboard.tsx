@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/hooks/use-auth";
 import { api } from "@/convex/_generated/api";
-import { useQuery, useMutation } from "convex/react";
+import { useQuery, useMutation } from "@/lib/convex-helpers";
 import { FileText, Plus, Settings, Users, Package, Loader2, Building2, TrendingUp, DollarSign, Download, Shield } from "lucide-react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router";
