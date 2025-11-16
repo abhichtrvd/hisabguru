@@ -251,7 +251,6 @@ export default function Calculator() {
       });
 
       toast.success("Calculation saved successfully!");
-      clearAll();
     } catch (error) {
       toast.error("Failed to save calculation");
       console.error(error);
