@@ -68,7 +68,7 @@ export default function Calculator() {
       schemeDiscPct: 0,
       additionalDiscType: "percent",
       additionalDiscPct: 0,
-      taxRate: 5,
+      taxRate: 0,
       profitMarginPct: 0,
     };
     setLineItems([...lineItems, newItem]);

@@ -126,7 +126,7 @@ export function calculateInferredAdditionalDiscount(
 }
 
 export function roundToTwo(num: number): number {
-  return Math.round(num * 100) / 100;
+  return Math.round((num + Number.EPSILON) * 100) / 100;
 }
 
 export function calculateInvoiceTotals(lineItems: Array<{ netTaxable: number; taxAmount: number; taxRate: number }>) {
