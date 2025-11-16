@@ -7,7 +7,7 @@ export const listPendingUsers = query({
   handler: async (ctx) => {
     const user = await getCurrentUser(ctx);
     if (!user || user.email !== "abhichtrvd@gmail.com") {
-      throw new Error("Only super admin can view pending users");
+      return [];
     }
 
     const pendingUsers = await ctx.db

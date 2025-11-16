@@ -379,56 +379,62 @@ export default function Dashboard() {
           </div>
 
           {/* Pending User Approvals - Super Admin Only */}
-          {isSuperAdmin && pendingUsers && pendingUsers.length > 0 && (
+          {isSuperAdmin && (
             <Card>
               <CardHeader>
                 <CardTitle>Pending User Approvals</CardTitle>
-                <CardDescription>New users waiting for approval</CardDescription>
+                <CardDescription>
+                  {pendingUsers === undefined ? "Loading..." : 
+                   pendingUsers.length === 0 ? "No pending user requests" : 
+                   `${pendingUsers.length} new user(s) waiting for approval`}
+                </CardDescription>
               </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {pendingUsers.map((pendingUser) => (
-                    <div key={pendingUser._id} className="flex items-center justify-between p-4 border rounded-lg">
-                      <div>
-                        <p className="font-semibold">{pendingUser.name || pendingUser.email || "Unknown User"}</p>
-                        <p className="text-sm text-muted-foreground">{pendingUser.email}</p>
-                        <p className="text-xs text-muted-foreground">
-                          Registered: {new Date(pendingUser._creationTime).toLocaleString()}
-                        </p>
+              {pendingUsers && pendingUsers.length > 0 && (
+                <CardContent>
+                  <div className="space-y-3">
+                    {pendingUsers.map((pendingUser) => (
+                      <div key={pendingUser._id} className="flex items-center justify-between p-4 border rounded-lg">
+                        <div>
+                          <p className="font-semibold">{pendingUser.name || pendingUser.email || "Unknown User"}</p>
+                          <p className="text-sm text-muted-foreground">{pendingUser.email}</p>
+                          <p className="text-xs text-muted-foreground">
+                            Registered: {new Date(pendingUser._creationTime).toLocaleString()}
+                          </p>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            onClick={async () => {
+                              try {
+                                await approveUser({ userId: pendingUser._id });
+                                toast.success("User approved successfully");
+                              } catch (error) {
+                                toast.error("Failed to approve user");
+                              }
+                            }}
+                          >
+                            Approve
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={async () => {
+                              try {
+                                await rejectUser({ userId: pendingUser._id });
+                                toast.success("User rejected");
+                              } catch (error) {
+                                toast.error("Failed to reject user");
+                              }
+                            }}
+                          >
+                            Reject
+                          </Button>
+                        </div>
                       </div>
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          onClick={async () => {
-                            try {
-                              await approveUser({ userId: pendingUser._id });
-                              toast.success("User approved successfully");
-                            } catch (error) {
-                              toast.error("Failed to approve user");
-                            }
-                          }}
-                        >
-                          Approve
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          onClick={async () => {
-                            try {
-                              await rejectUser({ userId: pendingUser._id });
-                              toast.success("User rejected");
-                            } catch (error) {
-                              toast.error("Failed to reject user");
-                            }
-                          }}
-                        >
-                          Reject
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
+                    ))}
+                  </div>
+                </CardContent>
+              )}
             </Card>
           )}
 
