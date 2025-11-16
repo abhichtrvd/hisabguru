@@ -7,11 +7,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/hooks/use-auth";
 import { calculateLineItem, calculateInvoiceTotals, roundToTwo, calculateDP, calculateInferredAdditionalDiscount } from "@/utils/invoiceCalculations";
-import { Plus, Trash2, Calculator as CalcIcon } from "lucide-react";
+import { Plus, Trash2, Calculator as CalcIcon, Settings, Loader2, FileText } from "lucide-react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useMutation } from "convex/react";
+import { api } from "@/convex/_generated/api";
 
 interface LineItem {
   id: string;
@@ -40,6 +42,11 @@ export default function Calculator() {
   
   const [enableCgstSgst, setEnableCgstSgst] = useState(true);
   const [lineItems, setLineItems] = useState<LineItem[]>([]);
+  const [isSaving, setIsSaving] = useState(false);
+  
+  const createInvoice = useMutation(api.invoices.create);
+  const createInvoiceItem = useMutation(api.invoiceItems.create);
+  const updateInvoiceTotals = useMutation(api.invoices.updateTotals);
 
   if (!user) {
     navigate("/auth");
@@ -162,6 +169,79 @@ export default function Calculator() {
     });
   };
 
+  const saveCalculation = async () => {
+    if (lineItems.length === 0) {
+      toast.error("No items to save");
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      // Create invoice
+      const invoiceId = await createInvoice({
+        customerName: "Quick Calculation",
+        invoiceDate: Date.now(),
+        currency: "INR",
+        notes: "Saved from calculator",
+      });
+
+      // Save each line item
+      for (let i = 0; i < results.length; i++) {
+        const item = lineItems[i];
+        const result = results[i];
+        
+        await createInvoiceItem({
+          invoiceId,
+          lineNumber: i + 1,
+          productName: item.productName || `Item ${i + 1}`,
+          packSize: item.packSize || "N/A",
+          mrp: item.mrp,
+          dealerDiscountType: item.dealerDiscountType,
+          dealerDiscountPct: item.dealerDiscountPct,
+          dealerDiscountAmount: item.dealerDiscountAmount,
+          dp: result.dp,
+          dpManualOverride: false,
+          qty: item.qty,
+          orderAmount: result.orderAmount,
+          schemeDiscType: item.schemeDiscType,
+          schemeDiscPct: item.schemeDiscPct,
+          schemeDiscAmount: item.schemeDiscAmount,
+          schemeDiscountTotal: result.schemeDiscountTotal,
+          additionalDiscType: item.additionalDiscType,
+          additionalDiscPct: item.additionalDiscPct,
+          additionalDiscAmount: item.additionalDiscAmount,
+          additionalDiscountTotal: result.additionalDiscountTotal,
+          netTaxable: result.netTaxable,
+          taxRate: item.taxRate,
+          taxAmount: result.taxAmount,
+          cgst: result.cgst,
+          sgst: result.sgst,
+          lineTotal: result.lineTotal,
+          profitMarginPct: item.profitMarginPct,
+          suggestedPrice: result.suggestedPrice,
+        });
+      }
+
+      // Update invoice totals
+      await updateInvoiceTotals({
+        invoiceId,
+        netTaxableTotal: totals.netTaxableTotal,
+        taxTotal: totals.taxTotal,
+        roundOffAdjustment: 0,
+        grandTotal,
+        taxBreakdown: totals.taxBreakdown,
+      });
+
+      toast.success("Calculation saved successfully!");
+      clearAll();
+    } catch (error) {
+      toast.error("Failed to save calculation");
+      console.error(error);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const results = calculateResults();
   const totals = calculateInvoiceTotals(results.map(r => ({
     netTaxable: r.netTaxable,
@@ -194,6 +274,12 @@ export default function Calculator() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            {user?.email === "abhichtrvd@gmail.com" && (
+              <Button variant="outline" size="sm" onClick={() => navigate("/dashboard")}>
+                <Settings className="h-4 w-4 mr-2" />
+                Dashboard
+              </Button>
+            )}
             <Button variant="outline" size="sm" onClick={() => signOut()}>
               Sign Out
             </Button>
@@ -216,10 +302,25 @@ export default function Calculator() {
                 Add Line Item
               </Button>
               {lineItems.length > 0 && (
-                <Button onClick={clearAll} variant="outline" size="lg">
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  Clear All
-                </Button>
+                <>
+                  <Button onClick={clearAll} variant="outline" size="lg">
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Clear All
+                  </Button>
+                  <Button onClick={saveCalculation} variant="default" size="lg" disabled={isSaving}>
+                    {isSaving ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Saving...
+                      </>
+                    ) : (
+                      <>
+                        <FileText className="h-4 w-4 mr-2" />
+                        Save Calculation
+                      </>
+                    )}
+                  </Button>
+                </>
               )}
             </div>
             <div className="flex items-center gap-2">

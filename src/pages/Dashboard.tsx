@@ -8,6 +8,9 @@ import { motion } from "framer-motion";
 import { useNavigate } from "react-router";
 import { useEffect } from "react";
 import { toast } from "sonner";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Separator } from "@/components/ui/separator";
+import { useState } from "react";
 
 export default function Dashboard() {
   const { user, signOut } = useAuth();
@@ -19,6 +22,12 @@ export default function Dashboard() {
   const products = useQuery(api.products.list, {});
   const members = useQuery(api.workspaces.getMembers, workspace?._id ? { workspaceId: workspace._id } : "skip");
   const switchWorkspace = useMutation(api.workspaces.switchWorkspace);
+  
+  const [selectedInvoice, setSelectedInvoice] = useState<string | null>(null);
+  const invoiceItems = useQuery(
+    api.invoiceItems.listByInvoice,
+    selectedInvoice ? { invoiceId: selectedInvoice as any } : "skip"
+  );
 
   useEffect(() => {
     if (user === null) {
@@ -216,6 +225,43 @@ export default function Dashboard() {
             </Card>
           </div>
 
+          {/* Saved Calculations - Super Admin Only */}
+          {isSuperAdmin && invoices && invoices.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>All Saved Calculations</CardTitle>
+                <CardDescription>View all calculations from all workspaces</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  {invoices.map((invoice) => (
+                    <div
+                      key={invoice._id}
+                      className="flex items-center justify-between p-4 border rounded-lg hover:bg-accent cursor-pointer transition-colors"
+                      onClick={() => setSelectedInvoice(invoice._id)}
+                    >
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3">
+                          <FileText className="h-5 w-5 text-muted-foreground" />
+                          <div>
+                            <p className="font-semibold">{invoice.invoiceNo}</p>
+                            <p className="text-sm text-muted-foreground">
+                              {invoice.customerName} • {new Date(invoice.invoiceDate).toLocaleDateString()}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-semibold text-lg">₹{invoice.grandTotal.toFixed(2)}</p>
+                        <p className="text-sm text-muted-foreground capitalize">{invoice.status}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           {/* Workspace Info & Members */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <Card>
@@ -327,6 +373,104 @@ export default function Dashboard() {
           )}
         </motion.div>
       </main>
+
+      {/* Calculation Details Dialog */}
+      <Dialog open={selectedInvoice !== null} onOpenChange={(open) => !open && setSelectedInvoice(null)}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Calculation Details</DialogTitle>
+            <DialogDescription>
+              {invoices?.find((inv) => inv._id === selectedInvoice)?.invoiceNo}
+            </DialogDescription>
+          </DialogHeader>
+          {invoiceItems === undefined ? (
+            <div className="flex justify-center py-8">
+              <Loader2 className="h-8 w-8 animate-spin" />
+            </div>
+          ) : invoiceItems && invoiceItems.length > 0 ? (
+            <div className="space-y-4">
+              {invoiceItems.map((item) => (
+                <Card key={item._id}>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-base">
+                      Line {item.lineNumber}: {item.productName}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
+                      <div>
+                        <p className="text-muted-foreground">Pack Size</p>
+                        <p className="font-semibold">{item.packSize}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">MRP</p>
+                        <p className="font-semibold">₹{item.mrp.toFixed(2)}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Quantity</p>
+                        <p className="font-semibold">{item.qty}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">DP</p>
+                        <p className="font-semibold">₹{item.dp.toFixed(2)}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Order Amount</p>
+                        <p className="font-semibold">₹{item.orderAmount.toFixed(2)}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Net Taxable</p>
+                        <p className="font-semibold">₹{item.netTaxable.toFixed(2)}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Tax Rate</p>
+                        <p className="font-semibold">{item.taxRate}%</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Tax Amount</p>
+                        <p className="font-semibold">₹{item.taxAmount.toFixed(2)}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Line Total</p>
+                        <p className="font-semibold text-primary">₹{item.lineTotal.toFixed(2)}</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Summary</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {(() => {
+                    const invoice = invoices?.find((inv) => inv._id === selectedInvoice);
+                    return invoice ? (
+                      <div className="space-y-2">
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Net Taxable Total:</span>
+                          <span className="font-semibold">₹{invoice.netTaxableTotal.toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Tax Total:</span>
+                          <span className="font-semibold">₹{invoice.taxTotal.toFixed(2)}</span>
+                        </div>
+                        <Separator />
+                        <div className="flex justify-between text-lg">
+                          <span className="font-bold">Grand Total:</span>
+                          <span className="font-bold text-primary">₹{invoice.grandTotal.toFixed(2)}</span>
+                        </div>
+                      </div>
+                    ) : null;
+                  })()}
+                </CardContent>
+              </Card>
+            </div>
+          ) : (
+            <div className="text-center py-8 text-muted-foreground">No items found</div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
