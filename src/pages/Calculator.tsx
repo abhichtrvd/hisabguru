@@ -453,95 +453,99 @@ export default function Calculator() {
                           />
                         </div>
 
-                        {/* Dealer Discount */}
-                        <div>
-                          <Label className="text-xs">Dealer Disc Type</Label>
-                          <Select
-                            value={item.dealerDiscountType}
-                            onValueChange={(val: "percent" | "amount") => 
-                              updateLineItem(item.id, { dealerDiscountType: val })
-                            }
-                          >
-                            <SelectTrigger className="h-9">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="percent">%</SelectItem>
-                              <SelectItem value="amount">₹</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div>
-                          <Label className="text-xs">
-                            {item.dealerDiscountType === "percent" ? "Dealer Disc (%)" : "Dealer Disc (₹)"}
-                          </Label>
-                          <Input
-                            type="number"
-                            step="0.01"
-                            value={
-                              item.dealerDiscountType === "percent"
-                                ? item.dealerDiscountPct || ""
-                                : item.dealerDiscountAmount || ""
-                            }
-                            onChange={(e) => {
-                              const val = e.target.value === "" ? 0 : Number(e.target.value);
-                              updateLineItem(item.id, 
+                        {/* Dealer Discount - Type and Value side by side */}
+                        <div className="col-span-2 grid grid-cols-2 gap-2">
+                          <div>
+                            <Label className="text-xs">Dealer Disc Type</Label>
+                            <Select
+                              value={item.dealerDiscountType}
+                              onValueChange={(val: "percent" | "amount") => 
+                                updateLineItem(item.id, { dealerDiscountType: val })
+                              }
+                            >
+                              <SelectTrigger className="h-9">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="percent">%</SelectItem>
+                                <SelectItem value="amount">₹</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <Label className="text-xs">
+                              {item.dealerDiscountType === "percent" ? "Dealer Disc (%)" : "Dealer Disc (₹)"}
+                            </Label>
+                            <Input
+                              type="number"
+                              step="0.01"
+                              value={
                                 item.dealerDiscountType === "percent"
-                                  ? { dealerDiscountPct: val }
-                                  : { dealerDiscountAmount: val }
-                              );
-                            }}
-                            placeholder="0"
-                            className="h-9"
-                          />
+                                  ? item.dealerDiscountPct || ""
+                                  : item.dealerDiscountAmount || ""
+                              }
+                              onChange={(e) => {
+                                const val = e.target.value === "" ? 0 : Number(e.target.value);
+                                updateLineItem(item.id, 
+                                  item.dealerDiscountType === "percent"
+                                    ? { dealerDiscountPct: val }
+                                    : { dealerDiscountAmount: val }
+                                );
+                              }}
+                              placeholder="0"
+                              className="h-9"
+                            />
+                          </div>
                         </div>
 
-                        {/* Scheme Discount */}
-                        <div>
-                          <Label className="text-xs">Scheme Disc Type</Label>
-                          <Select
-                            value={item.schemeDiscType}
-                            onValueChange={(val: "percent" | "amount") => 
-                              updateLineItem(item.id, { schemeDiscType: val })
-                            }
-                          >
-                            <SelectTrigger className="h-9">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="percent">%</SelectItem>
-                              <SelectItem value="amount">₹</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div>
-                          <Label className="text-xs">
-                            {item.schemeDiscType === "percent" ? "Scheme Disc (%)" : "Scheme Disc (₹)"}
-                          </Label>
-                          <Input
-                            type="number"
-                            step="0.01"
-                            value={
-                              item.schemeDiscType === "percent"
-                                ? item.schemeDiscPct || ""
-                                : item.schemeDiscAmount || ""
-                            }
-                            onChange={(e) => {
-                              const val = e.target.value === "" ? 0 : Number(e.target.value);
-                              updateLineItem(item.id, 
+                        {/* Scheme Discount - Type and Value side by side */}
+                        <div className="col-span-2 grid grid-cols-2 gap-2">
+                          <div>
+                            <Label className="text-xs">Scheme Disc Type</Label>
+                            <Select
+                              value={item.schemeDiscType}
+                              onValueChange={(val: "percent" | "amount") => 
+                                updateLineItem(item.id, { schemeDiscType: val })
+                              }
+                            >
+                              <SelectTrigger className="h-9">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="percent">%</SelectItem>
+                                <SelectItem value="amount">₹</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <Label className="text-xs">
+                              {item.schemeDiscType === "percent" ? "Scheme Disc (%)" : "Scheme Disc (₹)"}
+                            </Label>
+                            <Input
+                              type="number"
+                              step="0.01"
+                              value={
                                 item.schemeDiscType === "percent"
-                                  ? { schemeDiscPct: val }
-                                  : { schemeDiscAmount: val }
-                              );
-                            }}
-                            placeholder="0"
-                            className="h-9"
-                          />
+                                  ? item.schemeDiscPct || ""
+                                  : item.schemeDiscAmount || ""
+                              }
+                              onChange={(e) => {
+                                const val = e.target.value === "" ? 0 : Number(e.target.value);
+                                updateLineItem(item.id, 
+                                  item.schemeDiscType === "percent"
+                                    ? { schemeDiscPct: val }
+                                    : { schemeDiscAmount: val }
+                                );
+                              }}
+                              placeholder="0"
+                              className="h-9"
+                            />
+                          </div>
                         </div>
 
-                        {/* Additional Discount - Modified for reverse calc */}
+                        {/* Additional Discount - Type and Value side by side (or Target Net Taxable) */}
                         {!item.reverseCalcMode ? (
-                          <>
+                          <div className="col-span-2 grid grid-cols-2 gap-2">
                             <div>
                               <Label className="text-xs">Additional Disc Type</Label>
                               <Select
@@ -583,7 +587,7 @@ export default function Calculator() {
                                 className="h-9"
                               />
                             </div>
-                          </>
+                          </div>
                         ) : (
                           <div className="col-span-2">
                             <Label className="text-xs">Target Net Taxable (₹)</Label>
