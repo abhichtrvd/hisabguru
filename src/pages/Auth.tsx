@@ -39,7 +39,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
         navigate(redirect);
       } else if (user.isApproved === false) {
         // User is pending approval - stay on auth page with message
-        setError("Your account is pending approval from the administrator. Please wait for approval.");
+        setError("Your account is pending approval. Please check back later or contact the administrator. You will be able to login once your request is approved.");
       }
     }
   }, [authLoading, isAuthenticated, user, navigate, redirectAfterAuth]);
