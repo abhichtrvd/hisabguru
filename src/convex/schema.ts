@@ -40,8 +40,31 @@ const schema = defineSchema(
       email: v.optional(v.string()),
       emailVerificationTime: v.optional(v.number()),
       isAnonymous: v.optional(v.boolean()),
-      role: v.optional(roleValidator),
-    }).index("email", ["email"]),
+      role: roleValidator,
+      workspaceId: v.optional(v.id("workspaces")),
+    }).index("email", ["email"])
+      .index("by_workspace", ["workspaceId"]),
+
+    // Workspaces for multi-tenancy
+    workspaces: defineTable({
+      name: v.string(),
+      ownerId: v.id("users"),
+      isActive: v.boolean(),
+      plan: v.union(v.literal("free"), v.literal("pro"), v.literal("enterprise")),
+      maxUsers: v.number(),
+    }).index("by_owner", ["ownerId"]),
+
+    // Workspace members
+    workspaceMembers: defineTable({
+      workspaceId: v.id("workspaces"),
+      userId: v.id("users"),
+      role: roleValidator,
+      invitedBy: v.id("users"),
+      joinedAt: v.number(),
+    })
+      .index("by_workspace", ["workspaceId"])
+      .index("by_user", ["userId"])
+      .index("by_workspace_and_user", ["workspaceId", "userId"]),
 
     // Products catalog
     products: defineTable({
@@ -53,9 +76,11 @@ const schema = defineSchema(
       defaultTaxRate: v.optional(v.number()),
       isActive: v.boolean(),
       createdBy: v.id("users"),
+      workspaceId: v.id("workspaces"),
     })
       .index("by_product_id", ["productId"])
-      .index("by_created_by", ["createdBy"]),
+      .index("by_created_by", ["createdBy"])
+      .index("by_workspace", ["workspaceId"]),
 
     // Customers
     customers: defineTable({
@@ -66,9 +91,11 @@ const schema = defineSchema(
       address: v.optional(v.string()),
       isActive: v.boolean(),
       createdBy: v.id("users"),
+      workspaceId: v.id("workspaces"),
     })
       .index("by_created_by", ["createdBy"])
-      .index("by_gstin", ["gstin"]),
+      .index("by_gstin", ["gstin"])
+      .index("by_workspace", ["workspaceId"]),
 
     // Invoices
     invoices: defineTable({
@@ -99,11 +126,13 @@ const schema = defineSchema(
       createdBy: v.id("users"),
       lastEditedBy: v.optional(v.id("users")),
       version: v.number(),
+      workspaceId: v.id("workspaces"),
     })
       .index("by_invoice_no", ["invoiceNo"])
       .index("by_customer", ["customerId"])
       .index("by_created_by", ["createdBy"])
-      .index("by_status", ["status"]),
+      .index("by_status", ["status"])
+      .index("by_workspace", ["workspaceId"]),
 
     // Invoice line items
     invoiceItems: defineTable({

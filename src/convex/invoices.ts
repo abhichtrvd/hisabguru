@@ -15,11 +15,14 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     const user = await getCurrentUser(ctx);
-    if (!user) throw new Error("Not authenticated");
+    if (!user || !user.workspaceId) throw new Error("Not authenticated or no workspace");
 
-    // Generate invoice number
-    const invoiceCount = await ctx.db.query("invoices").collect();
-    const invoiceNo = `INV-${String(invoiceCount.length + 1).padStart(6, "0")}`;
+    // Generate invoice number for this workspace
+    const workspaceInvoices = await ctx.db
+      .query("invoices")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", user.workspaceId!))
+      .collect();
+    const invoiceNo = `INV-${String(workspaceInvoices.length + 1).padStart(6, "0")}`;
 
     const invoiceId = await ctx.db.insert("invoices", {
       invoiceNo,
@@ -38,6 +41,7 @@ export const create = mutation({
       taxBreakdown: [],
       createdBy: user._id,
       version: 1,
+      workspaceId: user.workspaceId,
     });
 
     // Add to history
@@ -60,22 +64,16 @@ export const list = query({
   },
   handler: async (ctx, args) => {
     const user = await getCurrentUser(ctx);
-    if (!user) return [];
+    if (!user || !user.workspaceId) return [];
 
-    let invoices;
+    let invoices = await ctx.db
+      .query("invoices")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", user.workspaceId!))
+      .order("desc")
+      .collect();
 
     if (args.status) {
-      const status = args.status;
-      invoices = await ctx.db
-        .query("invoices")
-        .withIndex("by_status", (q) => q.eq("status", status))
-        .order("desc")
-        .collect();
-    } else {
-      invoices = await ctx.db
-        .query("invoices")
-        .order("desc")
-        .collect();
+      invoices = invoices.filter((inv) => inv.status === args.status);
     }
 
     return invoices;

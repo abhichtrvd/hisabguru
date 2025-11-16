@@ -3,13 +3,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useAuth } from "@/hooks/use-auth";
 import { api } from "@/convex/_generated/api";
 import { useQuery } from "convex/react";
-import { FileText, Plus, Settings, Users, Package, Loader2 } from "lucide-react";
+import { FileText, Plus, Settings, Users, Package, Loader2, Building2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router";
 
 export default function Dashboard() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
+  const workspace = useQuery(api.workspaces.getCurrent, {});
   const invoices = useQuery(api.invoices.list, {});
   const customers = useQuery(api.customers.list, {});
   const products = useQuery(api.products.list, {});
@@ -21,6 +22,7 @@ export default function Dashboard() {
 
   const draftInvoices = invoices?.filter((inv) => inv.status === "draft") || [];
   const finalizedInvoices = invoices?.filter((inv) => inv.status === "finalized") || [];
+  const isSuperAdmin = user.email === "abhichtrvd@gmail.com";
 
   return (
     <div className="min-h-screen bg-background">
@@ -36,7 +38,9 @@ export default function Dashboard() {
             />
             <div>
               <h1 className="text-xl font-bold tracking-tight">Invoice Calculator</h1>
-              <p className="text-sm text-muted-foreground">Wholesale Costing & Invoicing</p>
+              <p className="text-sm text-muted-foreground">
+                {workspace?.name || "Loading..."} {isSuperAdmin && "• Super Admin"}
+              </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
