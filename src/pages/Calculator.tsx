@@ -52,9 +52,12 @@ export default function Calculator() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   
-  const createInvoice = useMutation(api.invoices.create);
-  const createInvoiceItem = useMutation(api.invoiceItems.create);
-  const updateInvoiceTotals = useMutation(api.invoices.updateTotals);
+  // Break type inference for mutations (fully de-typed)
+  const safeUseMutation = useMutation as unknown as (fn: any) => any;
+  const anyApi = api as any;
+  const createInvoice = safeUseMutation(anyApi.invoices.create);
+  const createInvoiceItem = safeUseMutation(anyApi.invoiceItems.create);
+  const updateInvoiceTotals = safeUseMutation(anyApi.invoices.updateTotals);
 
   if (!user) {
     navigate("/auth");

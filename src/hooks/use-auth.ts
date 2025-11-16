@@ -1,14 +1,14 @@
-import { api } from "@/convex/_generated/api";
 import { useAuthActions } from "@convex-dev/auth/react";
-import { useConvexAuth, useQuery } from "convex/react";
-import { useMutation } from "convex/react";
+import { useConvexAuth } from "convex/react";
 import { useEffect, useState } from "react";
+import { useQuery, useMutation, apiRefs } from "@/lib/convex-helpers";
 
 export function useAuth() {
   const { isLoading: isAuthLoading, isAuthenticated } = useConvexAuth();
-  const userQueryResult = useQuery(api.users.currentUser);
+  
+  const userQueryResult = useQuery(apiRefs.users.currentUser, {});
   const { signIn, signOut } = useAuthActions();
-  const ensureWorkspace = useMutation(api.setupUser.ensureWorkspace);
+  const ensureWorkspace = useMutation(apiRefs.setupUser.ensureWorkspace);
 
   const [isLoading, setIsLoading] = useState(true);
 

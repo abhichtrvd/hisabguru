@@ -31,3 +31,24 @@ export const getCurrentUser = async (ctx: QueryCtx) => {
   }
   return await ctx.db.get(userId);
 };
+
+export const currentUserLite = query({
+  args: {},
+  handler: async (ctx) => {
+    const user = await getCurrentUser(ctx);
+    if (user === null) {
+      return null;
+    }
+    return {
+      // Use simple primitives to avoid deep type instantiation issues
+      _id: user._id as any,
+      id: String(user._id as any),
+      email: user.email ?? null,
+      name: user.name ?? null,
+      isAnonymous: user.isAnonymous ?? false,
+      role: user.role,
+      workspaceId: (user.workspaceId ?? null) as any,
+      isCoreAdmin: user.isCoreAdmin ?? false,
+    };
+  },
+});
