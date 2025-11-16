@@ -45,6 +45,7 @@ const schema = defineSchema(
       isApproved: v.optional(v.boolean()),
       approvedBy: v.optional(v.id("users")),
       approvedAt: v.optional(v.number()),
+      isCoreAdmin: v.optional(v.boolean()),
     }).index("email", ["email"])
       .index("by_workspace", ["workspaceId"])
       .index("by_approval_status", ["isApproved"]),

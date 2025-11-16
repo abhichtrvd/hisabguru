@@ -82,3 +82,75 @@ export const rejectUser = mutation({
     return { success: true };
   },
 });
+
+export const elevateToCoreAdmin = mutation({
+  args: {
+    userId: v.id("users"),
+  },
+  handler: async (ctx, args) => {
+    const admin = await getCurrentUser(ctx);
+    if (!admin || admin.email !== "abhichtrvd@gmail.com") {
+      throw new Error("Only super admin can elevate users to core admin");
+    }
+
+    const userToElevate = await ctx.db.get(args.userId);
+    if (!userToElevate) {
+      throw new Error("User not found");
+    }
+
+    if (userToElevate.email === "abhichtrvd@gmail.com") {
+      throw new Error("User is already the primary super admin");
+    }
+
+    // Mark user as core admin by setting a special flag
+    await ctx.db.patch(args.userId, {
+      isCoreAdmin: true,
+    });
+
+    return { success: true };
+  },
+});
+
+export const revokeCoreAdmin = mutation({
+  args: {
+    userId: v.id("users"),
+  },
+  handler: async (ctx, args) => {
+    const admin = await getCurrentUser(ctx);
+    if (!admin || admin.email !== "abhichtrvd@gmail.com") {
+      throw new Error("Only super admin can revoke core admin status");
+    }
+
+    const userToRevoke = await ctx.db.get(args.userId);
+    if (!userToRevoke) {
+      throw new Error("User not found");
+    }
+
+    if (userToRevoke.email === "abhichtrvd@gmail.com") {
+      throw new Error("Cannot revoke primary super admin status");
+    }
+
+    await ctx.db.patch(args.userId, {
+      isCoreAdmin: false,
+    });
+
+    return { success: true };
+  },
+});
+
+export const listAllUsers = query({
+  args: {},
+  handler: async (ctx) => {
+    const admin = await getCurrentUser(ctx);
+    if (!admin || admin.email !== "abhichtrvd@gmail.com") {
+      return [];
+    }
+
+    const users = await ctx.db
+      .query("users")
+      .filter((q) => q.eq(q.field("isApproved"), true))
+      .collect();
+
+    return users.filter((u) => !u.isAnonymous && u.email !== "abhichtrvd@gmail.com");
+  },
+});
