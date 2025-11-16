@@ -1,0 +1,489 @@
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Separator } from "@/components/ui/separator";
+import { useAuth } from "@/hooks/use-auth";
+import { calculateLineItem, calculateInvoiceTotals, roundToTwo } from "@/utils/invoiceCalculations";
+import { Plus, Trash2, Calculator as CalcIcon } from "lucide-react";
+import { motion } from "framer-motion";
+import { useNavigate } from "react-router";
+import { useState } from "react";
+import { toast } from "sonner";
+
+interface LineItem {
+  id: string;
+  productName: string;
+  packSize: string;
+  mrp: number;
+  dealerDiscountType: "percent" | "amount";
+  dealerDiscountPct?: number;
+  dealerDiscountAmount?: number;
+  qty: number;
+  schemeDiscType: "percent" | "amount";
+  schemeDiscPct?: number;
+  schemeDiscAmount?: number;
+  additionalDiscType: "percent" | "amount";
+  additionalDiscPct?: number;
+  additionalDiscAmount?: number;
+  taxRate: number;
+  profitMarginPct?: number;
+}
+
+export default function Calculator() {
+  const { user, signOut } = useAuth();
+  const navigate = useNavigate();
+  
+  const [enableCgstSgst, setEnableCgstSgst] = useState(true);
+  const [lineItems, setLineItems] = useState<LineItem[]>([]);
+
+  if (!user) {
+    navigate("/auth");
+    return null;
+  }
+
+  const addLineItem = () => {
+    const newItem: LineItem = {
+      id: Math.random().toString(36).substr(2, 9),
+      productName: "",
+      packSize: "",
+      mrp: 0,
+      dealerDiscountType: "percent",
+      dealerDiscountPct: 0,
+      qty: 1,
+      schemeDiscType: "percent",
+      schemeDiscPct: 0,
+      additionalDiscType: "percent",
+      additionalDiscPct: 0,
+      taxRate: 5,
+      profitMarginPct: 0,
+    };
+    setLineItems([...lineItems, newItem]);
+    toast.success("Line item added");
+  };
+
+  const removeLineItem = (id: string) => {
+    setLineItems(lineItems.filter(item => item.id !== id));
+    toast.success("Line item removed");
+  };
+
+  const updateLineItem = (id: string, updates: Partial<LineItem>) => {
+    setLineItems(lineItems.map(item => 
+      item.id === id ? { ...item, ...updates } : item
+    ));
+  };
+
+  const calculateResults = () => {
+    return lineItems.map(item => {
+      const result = calculateLineItem({
+        mrp: item.mrp,
+        dealerDiscountType: item.dealerDiscountType,
+        dealerDiscountPct: item.dealerDiscountPct,
+        dealerDiscountAmount: item.dealerDiscountAmount,
+        qty: item.qty,
+        schemeDiscType: item.schemeDiscType,
+        schemeDiscPct: item.schemeDiscPct,
+        schemeDiscAmount: item.schemeDiscAmount,
+        additionalDiscType: item.additionalDiscType,
+        additionalDiscPct: item.additionalDiscPct,
+        additionalDiscAmount: item.additionalDiscAmount,
+        taxRate: item.taxRate,
+        enableCgstSgst,
+        profitMarginPct: item.profitMarginPct,
+      });
+
+      return {
+        ...item,
+        ...result,
+      };
+    });
+  };
+
+  const results = calculateResults();
+  const totals = calculateInvoiceTotals(results.map(r => ({
+    netTaxable: r.netTaxable,
+    taxAmount: r.taxAmount,
+    taxRate: r.taxRate,
+  })));
+
+  const grandTotal = roundToTwo(totals.netTaxableTotal + totals.taxTotal);
+
+  const clearAll = () => {
+    setLineItems([]);
+    toast.success("All items cleared");
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <header className="border-b bg-card sticky top-0 z-10">
+        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <img
+              src="/logo.svg"
+              alt="Logo"
+              className="h-10 w-10 cursor-pointer"
+              onClick={() => navigate("/")}
+            />
+            <div>
+              <h1 className="text-xl font-bold tracking-tight">Invoice Calculator</h1>
+              <p className="text-sm text-muted-foreground">Wholesale Costing Calculator</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => signOut()}>
+              Sign Out
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="container mx-auto px-4 py-8 max-w-7xl">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+        >
+          {/* Controls */}
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center gap-4">
+              <Button onClick={addLineItem} size="lg">
+                <Plus className="h-4 w-4 mr-2" />
+                Add Line Item
+              </Button>
+              {lineItems.length > 0 && (
+                <Button onClick={clearAll} variant="outline" size="lg">
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Clear All
+                </Button>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <Label htmlFor="cgst-toggle">Split CGST/SGST:</Label>
+              <Select
+                value={enableCgstSgst ? "yes" : "no"}
+                onValueChange={(val) => setEnableCgstSgst(val === "yes")}
+              >
+                <SelectTrigger id="cgst-toggle" className="w-24">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="yes">Yes</SelectItem>
+                  <SelectItem value="no">No</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {lineItems.length === 0 ? (
+            <Card className="py-16">
+              <CardContent className="flex flex-col items-center justify-center text-center">
+                <CalcIcon className="h-16 w-16 text-muted-foreground mb-4" />
+                <h3 className="text-xl font-semibold mb-2">No items added yet</h3>
+                <p className="text-muted-foreground mb-4">
+                  Click "Add Line Item" to start calculating
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <>
+              {/* Line Items */}
+              <div className="space-y-4 mb-8">
+                {lineItems.map((item, index) => (
+                  <Card key={item.id}>
+                    <CardHeader className="pb-3">
+                      <div className="flex items-center justify-between">
+                        <CardTitle className="text-lg">Line Item #{index + 1}</CardTitle>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => removeLineItem(item.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        {/* Product Info */}
+                        <div>
+                          <Label>Product Name</Label>
+                          <Input
+                            value={item.productName}
+                            onChange={(e) => updateLineItem(item.id, { productName: e.target.value })}
+                            placeholder="Enter product name"
+                          />
+                        </div>
+                        <div>
+                          <Label>Pack Size</Label>
+                          <Input
+                            value={item.packSize}
+                            onChange={(e) => updateLineItem(item.id, { packSize: e.target.value })}
+                            placeholder="e.g., 10x10"
+                          />
+                        </div>
+                        <div>
+                          <Label>MRP (₹)</Label>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            value={item.mrp || ""}
+                            onChange={(e) => updateLineItem(item.id, { mrp: parseFloat(e.target.value) || 0 })}
+                            placeholder="0.00"
+                          />
+                        </div>
+                        <div>
+                          <Label>Quantity</Label>
+                          <Input
+                            type="number"
+                            value={item.qty || ""}
+                            onChange={(e) => updateLineItem(item.id, { qty: parseInt(e.target.value) || 0 })}
+                            placeholder="1"
+                          />
+                        </div>
+
+                        {/* Dealer Discount */}
+                        <div>
+                          <Label>Dealer Discount Type</Label>
+                          <Select
+                            value={item.dealerDiscountType}
+                            onValueChange={(val: "percent" | "amount") => 
+                              updateLineItem(item.id, { dealerDiscountType: val })
+                            }
+                          >
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="percent">Percent (%)</SelectItem>
+                              <SelectItem value="amount">Amount (₹)</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <Label>
+                            {item.dealerDiscountType === "percent" ? "Dealer Disc (%)" : "Dealer Disc (₹)"}
+                          </Label>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            value={
+                              item.dealerDiscountType === "percent"
+                                ? item.dealerDiscountPct || ""
+                                : item.dealerDiscountAmount || ""
+                            }
+                            onChange={(e) => {
+                              const val = parseFloat(e.target.value) || 0;
+                              updateLineItem(item.id, 
+                                item.dealerDiscountType === "percent"
+                                  ? { dealerDiscountPct: val }
+                                  : { dealerDiscountAmount: val }
+                              );
+                            }}
+                            placeholder="0"
+                          />
+                        </div>
+
+                        {/* Scheme Discount */}
+                        <div>
+                          <Label>Scheme Discount Type</Label>
+                          <Select
+                            value={item.schemeDiscType}
+                            onValueChange={(val: "percent" | "amount") => 
+                              updateLineItem(item.id, { schemeDiscType: val })
+                            }
+                          >
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="percent">Percent (%)</SelectItem>
+                              <SelectItem value="amount">Amount (₹)</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <Label>
+                            {item.schemeDiscType === "percent" ? "Scheme Disc (%)" : "Scheme Disc (₹)"}
+                          </Label>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            value={
+                              item.schemeDiscType === "percent"
+                                ? item.schemeDiscPct || ""
+                                : item.schemeDiscAmount || ""
+                            }
+                            onChange={(e) => {
+                              const val = parseFloat(e.target.value) || 0;
+                              updateLineItem(item.id, 
+                                item.schemeDiscType === "percent"
+                                  ? { schemeDiscPct: val }
+                                  : { schemeDiscAmount: val }
+                              );
+                            }}
+                            placeholder="0"
+                          />
+                        </div>
+
+                        {/* Additional Discount */}
+                        <div>
+                          <Label>Additional Disc Type</Label>
+                          <Select
+                            value={item.additionalDiscType}
+                            onValueChange={(val: "percent" | "amount") => 
+                              updateLineItem(item.id, { additionalDiscType: val })
+                            }
+                          >
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="percent">Percent (%)</SelectItem>
+                              <SelectItem value="amount">Amount (₹)</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <Label>
+                            {item.additionalDiscType === "percent" ? "Additional Disc (%)" : "Additional Disc (₹)"}
+                          </Label>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            value={
+                              item.additionalDiscType === "percent"
+                                ? item.additionalDiscPct || ""
+                                : item.additionalDiscAmount || ""
+                            }
+                            onChange={(e) => {
+                              const val = parseFloat(e.target.value) || 0;
+                              updateLineItem(item.id, 
+                                item.additionalDiscType === "percent"
+                                  ? { additionalDiscPct: val }
+                                  : { additionalDiscAmount: val }
+                              );
+                            }}
+                            placeholder="0"
+                          />
+                        </div>
+
+                        {/* Tax & Profit */}
+                        <div>
+                          <Label>Tax Rate (%)</Label>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            value={item.taxRate || ""}
+                            onChange={(e) => updateLineItem(item.id, { taxRate: parseFloat(e.target.value) || 0 })}
+                            placeholder="5"
+                          />
+                        </div>
+                        <div>
+                          <Label>Profit Margin (%)</Label>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            value={item.profitMarginPct || ""}
+                            onChange={(e) => updateLineItem(item.id, { profitMarginPct: parseFloat(e.target.value) || undefined })}
+                            placeholder="Optional"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Calculated Results for this line */}
+                      {results[index] && (
+                        <div className="mt-4 pt-4 border-t">
+                          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 text-sm">
+                            <div>
+                              <p className="text-muted-foreground">DP</p>
+                              <p className="font-semibold">₹{results[index].dp.toFixed(2)}</p>
+                            </div>
+                            <div>
+                              <p className="text-muted-foreground">Order Amount</p>
+                              <p className="font-semibold">₹{results[index].orderAmount.toFixed(2)}</p>
+                            </div>
+                            <div>
+                              <p className="text-muted-foreground">Net Taxable</p>
+                              <p className="font-semibold">₹{results[index].netTaxable.toFixed(2)}</p>
+                            </div>
+                            <div>
+                              <p className="text-muted-foreground">Tax Amount</p>
+                              <p className="font-semibold">₹{results[index].taxAmount.toFixed(2)}</p>
+                            </div>
+                            {enableCgstSgst && results[index].cgst !== undefined && (
+                              <>
+                                <div>
+                                  <p className="text-muted-foreground">CGST</p>
+                                  <p className="font-semibold">₹{results[index].cgst!.toFixed(2)}</p>
+                                </div>
+                                <div>
+                                  <p className="text-muted-foreground">SGST</p>
+                                  <p className="font-semibold">₹{results[index].sgst!.toFixed(2)}</p>
+                                </div>
+                              </>
+                            )}
+                            <div>
+                              <p className="text-muted-foreground">Line Total</p>
+                              <p className="font-semibold text-primary">₹{results[index].lineTotal.toFixed(2)}</p>
+                            </div>
+                            {results[index].suggestedPrice && (
+                              <div>
+                                <p className="text-muted-foreground">Suggested Price</p>
+                                <p className="font-semibold text-green-600">₹{results[index].suggestedPrice!.toFixed(2)}</p>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+
+              {/* Summary Totals */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Summary</CardTitle>
+                  <CardDescription>Total calculations across all line items</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    <div className="flex justify-between text-lg">
+                      <span className="text-muted-foreground">Net Taxable Total:</span>
+                      <span className="font-semibold">₹{totals.netTaxableTotal.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between text-lg">
+                      <span className="text-muted-foreground">Tax Total:</span>
+                      <span className="font-semibold">₹{totals.taxTotal.toFixed(2)}</span>
+                    </div>
+                    
+                    {totals.taxBreakdown.length > 0 && (
+                      <div className="pl-4 space-y-1">
+                        {totals.taxBreakdown.map((tb, idx) => (
+                          <div key={idx} className="flex justify-between text-sm text-muted-foreground">
+                            <span>Tax @ {tb.taxRate}%:</span>
+                            <span>₹{tb.taxAmount.toFixed(2)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    
+                    <Separator />
+                    <div className="flex justify-between text-2xl">
+                      <span className="font-bold">Grand Total:</span>
+                      <span className="font-bold text-primary">₹{grandTotal.toFixed(2)}</span>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </>
+          )}
+        </motion.div>
+      </main>
+    </div>
+  );
+}
