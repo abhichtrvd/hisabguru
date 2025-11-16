@@ -396,34 +396,37 @@ export default function Calculator() {
                       </div>
                     </CardHeader>
                     <CardContent>
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
                         {/* Product Info */}
                         <div>
-                          <Label>Product Name</Label>
+                          <Label className="text-xs">Product Name</Label>
                           <Input
                             value={item.productName}
                             onChange={(e) => updateLineItem(item.id, { productName: e.target.value })}
-                            placeholder="Enter product name"
+                            placeholder="Enter product"
+                            className="h-9"
                           />
                         </div>
                         <div>
-                          <Label>Pack Size</Label>
+                          <Label className="text-xs">Pack Size</Label>
                           <Input
                             value={item.packSize}
                             onChange={(e) => updateLineItem(item.id, { packSize: e.target.value })}
                             placeholder="e.g., 10x10"
+                            className="h-9"
                           />
                         </div>
                         <div>
-                          <Label>Company Name</Label>
+                          <Label className="text-xs">Company Name</Label>
                           <Input
                             value={item.companyName}
                             onChange={(e) => updateLineItem(item.id, { companyName: e.target.value })}
-                            placeholder="Enter company name"
+                            placeholder="Enter company"
+                            className="h-9"
                           />
                         </div>
                         <div>
-                          <Label>MRP (₹)</Label>
+                          <Label className="text-xs">MRP (₹)</Label>
                           <Input
                             type="number"
                             step="0.01"
@@ -433,10 +436,11 @@ export default function Calculator() {
                               updateLineItem(item.id, { mrp: val });
                             }}
                             placeholder="0.00"
+                            className="h-9"
                           />
                         </div>
                         <div>
-                          <Label>Quantity</Label>
+                          <Label className="text-xs">Quantity</Label>
                           <Input
                             type="number"
                             value={item.qty || ""}
@@ -445,29 +449,30 @@ export default function Calculator() {
                               updateLineItem(item.id, { qty: val });
                             }}
                             placeholder="1"
+                            className="h-9"
                           />
                         </div>
 
                         {/* Dealer Discount */}
                         <div>
-                          <Label>Dealer Discount Type</Label>
+                          <Label className="text-xs">Dealer Disc Type</Label>
                           <Select
                             value={item.dealerDiscountType}
                             onValueChange={(val: "percent" | "amount") => 
                               updateLineItem(item.id, { dealerDiscountType: val })
                             }
                           >
-                            <SelectTrigger>
+                            <SelectTrigger className="h-9">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="percent">Percent (%)</SelectItem>
-                              <SelectItem value="amount">Amount (₹)</SelectItem>
+                              <SelectItem value="percent">%</SelectItem>
+                              <SelectItem value="amount">₹</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
                         <div>
-                          <Label>
+                          <Label className="text-xs">
                             {item.dealerDiscountType === "percent" ? "Dealer Disc (%)" : "Dealer Disc (₹)"}
                           </Label>
                           <Input
@@ -487,29 +492,30 @@ export default function Calculator() {
                               );
                             }}
                             placeholder="0"
+                            className="h-9"
                           />
                         </div>
 
                         {/* Scheme Discount */}
                         <div>
-                          <Label>Scheme Discount Type</Label>
+                          <Label className="text-xs">Scheme Disc Type</Label>
                           <Select
                             value={item.schemeDiscType}
                             onValueChange={(val: "percent" | "amount") => 
                               updateLineItem(item.id, { schemeDiscType: val })
                             }
                           >
-                            <SelectTrigger>
+                            <SelectTrigger className="h-9">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="percent">Percent (%)</SelectItem>
-                              <SelectItem value="amount">Amount (₹)</SelectItem>
+                              <SelectItem value="percent">%</SelectItem>
+                              <SelectItem value="amount">₹</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
                         <div>
-                          <Label>
+                          <Label className="text-xs">
                             {item.schemeDiscType === "percent" ? "Scheme Disc (%)" : "Scheme Disc (₹)"}
                           </Label>
                           <Input
@@ -529,6 +535,7 @@ export default function Calculator() {
                               );
                             }}
                             placeholder="0"
+                            className="h-9"
                           />
                         </div>
 
@@ -536,24 +543,24 @@ export default function Calculator() {
                         {!item.reverseCalcMode ? (
                           <>
                             <div>
-                              <Label>Additional Disc Type</Label>
+                              <Label className="text-xs">Additional Disc Type</Label>
                               <Select
                                 value={item.additionalDiscType}
                                 onValueChange={(val: "percent" | "amount") => 
                                   updateLineItem(item.id, { additionalDiscType: val })
                                 }
                               >
-                                <SelectTrigger>
+                                <SelectTrigger className="h-9">
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="percent">Percent (%)</SelectItem>
-                                  <SelectItem value="amount">Amount (₹)</SelectItem>
+                                  <SelectItem value="percent">%</SelectItem>
+                                  <SelectItem value="amount">₹</SelectItem>
                                 </SelectContent>
                               </Select>
                             </div>
                             <div>
-                              <Label>
+                              <Label className="text-xs">
                                 {item.additionalDiscType === "percent" ? "Additional Disc (%)" : "Additional Disc (₹)"}
                               </Label>
                               <Input
@@ -573,12 +580,13 @@ export default function Calculator() {
                                   );
                                 }}
                                 placeholder="0"
+                                className="h-9"
                               />
                             </div>
                           </>
                         ) : (
                           <div className="col-span-2">
-                            <Label>Target Net Taxable (₹)</Label>
+                            <Label className="text-xs">Target Net Taxable (₹)</Label>
                             <Input
                               type="number"
                               step="0.01"
@@ -587,18 +595,15 @@ export default function Calculator() {
                                 const val = e.target.value === "" ? 0 : Number(e.target.value);
                                 updateLineItem(item.id, { targetNetTaxable: val });
                               }}
-                              placeholder="Enter net taxable to calculate discount"
-                              className="border-primary"
+                              placeholder="Enter net taxable"
+                              className="border-primary h-9"
                             />
-                            <p className="text-xs text-muted-foreground mt-1">
-                              Enter the net taxable amount to calculate additional discount backwards
-                            </p>
                           </div>
                         )}
 
                         {/* Tax & Profit */}
                         <div>
-                          <Label>Tax Rate (%)</Label>
+                          <Label className="text-xs">Tax Rate (%)</Label>
                           <Input
                             type="number"
                             step="0.01"
@@ -608,10 +613,11 @@ export default function Calculator() {
                               updateLineItem(item.id, { taxRate: val });
                             }}
                             placeholder="5"
+                            className="h-9"
                           />
                         </div>
                         <div>
-                          <Label>Profit Margin (%)</Label>
+                          <Label className="text-xs">Profit Margin (%)</Label>
                           <Input
                             type="number"
                             step="0.01"
@@ -621,6 +627,7 @@ export default function Calculator() {
                               updateLineItem(item.id, { profitMarginPct: val });
                             }}
                             placeholder="Optional"
+                            className="h-9"
                           />
                         </div>
                       </div>
@@ -630,40 +637,40 @@ export default function Calculator() {
                         <div className="mt-4 pt-4 border-t">
                           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 text-sm">
                             <div>
-                              <p className="text-muted-foreground">DP</p>
+                              <p className="text-muted-foreground text-xs">DP</p>
                               <p className="font-semibold">₹{results[index].dp.toFixed(2)}</p>
                             </div>
                             <div>
-                              <p className="text-muted-foreground">Order Amount</p>
+                              <p className="text-muted-foreground text-xs">Order Amount</p>
                               <p className="font-semibold">₹{results[index].orderAmount.toFixed(2)}</p>
                             </div>
                             <div>
-                              <p className="text-muted-foreground">Net Taxable</p>
+                              <p className="text-muted-foreground text-xs">Net Taxable</p>
                               <p className="font-semibold">₹{results[index].netTaxable.toFixed(2)}</p>
                             </div>
                             <div>
-                              <p className="text-muted-foreground">Tax Amount</p>
+                              <p className="text-muted-foreground text-xs">Tax Amount</p>
                               <p className="font-semibold">₹{results[index].taxAmount.toFixed(2)}</p>
                             </div>
                             {enableCgstSgst && results[index].cgst !== undefined && (
                               <>
                                 <div>
-                                  <p className="text-muted-foreground">CGST</p>
+                                  <p className="text-muted-foreground text-xs">CGST</p>
                                   <p className="font-semibold">₹{results[index].cgst!.toFixed(2)}</p>
                                 </div>
                                 <div>
-                                  <p className="text-muted-foreground">SGST</p>
+                                  <p className="text-muted-foreground text-xs">SGST</p>
                                   <p className="font-semibold">₹{results[index].sgst!.toFixed(2)}</p>
                                 </div>
                               </>
                             )}
                             <div>
-                              <p className="text-muted-foreground">Line Total</p>
+                              <p className="text-muted-foreground text-xs">Line Total</p>
                               <p className="font-semibold text-primary">₹{results[index].lineTotal.toFixed(2)}</p>
                             </div>
                             {results[index].suggestedPrice && (
                               <div>
-                                <p className="text-muted-foreground">Suggested Price</p>
+                                <p className="text-muted-foreground text-xs">Suggested Price</p>
                                 <p className="font-semibold text-green-600">₹{results[index].suggestedPrice!.toFixed(2)}</p>
                               </div>
                             )}
@@ -671,7 +678,7 @@ export default function Calculator() {
                             {item.reverseCalcMode && 'inferredAdditionalDiscPct' in results[index] && (
                               <>
                                 <div className="col-span-2 bg-primary/5 p-2 rounded">
-                                  <p className="text-muted-foreground">Calculated Additional Disc</p>
+                                  <p className="text-muted-foreground text-xs">Calculated Additional Disc</p>
                                   <p className="font-semibold text-primary">
                                     {(results[index] as any).inferredAdditionalDiscPct.toFixed(2)}% (₹{(results[index] as any).inferredAdditionalDiscAmount.toFixed(2)})
                                   </p>
