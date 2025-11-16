@@ -6,6 +6,7 @@ import { useQuery } from "convex/react";
 import { FileText, Plus, Settings, Users, Package, Loader2, Building2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router";
+import { useEffect } from "react";
 
 export default function Dashboard() {
   const { user, signOut } = useAuth();
@@ -15,9 +16,18 @@ export default function Dashboard() {
   const customers = useQuery(api.customers.list, {});
   const products = useQuery(api.products.list, {});
 
+  useEffect(() => {
+    if (user === null) {
+      navigate("/auth");
+    }
+  }, [user, navigate]);
+
   if (!user) {
-    navigate("/auth");
-    return null;
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
   }
 
   const draftInvoices = invoices?.filter((inv) => inv.status === "draft") || [];
@@ -37,16 +47,15 @@ export default function Dashboard() {
               onClick={() => navigate("/")}
             />
             <div>
-              <h1 className="text-xl font-bold tracking-tight">Invoice Calculator</h1>
+              <h1 className="text-xl font-bold tracking-tight">Admin Dashboard</h1>
               <p className="text-sm text-muted-foreground">
                 {workspace?.name || "Loading..."} {isSuperAdmin && "• Super Admin"}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="sm" onClick={() => navigate("/settings")}>
-              <Settings className="h-4 w-4 mr-2" />
-              Settings
+            <Button variant="outline" size="sm" onClick={() => navigate("/calculator")}>
+              Go to Calculator
             </Button>
             <Button variant="outline" size="sm" onClick={() => signOut()}>
               Sign Out
@@ -65,46 +74,34 @@ export default function Dashboard() {
           {/* Welcome Section */}
           <div className="mb-8">
             <h2 className="text-3xl font-bold tracking-tight mb-2">
-              Welcome back, {user.name || "User"}!
+              Welcome back, {user.name || user.email || "Admin"}!
             </h2>
             <p className="text-muted-foreground">
-              Manage your invoices, customers, and products from your dashboard.
+              Manage your workspace and view business metrics.
             </p>
           </div>
 
-          {/* Quick Actions */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => navigate("/invoice/new")}>
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <Plus className="h-8 w-8 text-primary" />
-                </div>
-              </CardHeader>
-              <CardContent>
-                <h3 className="font-semibold text-lg">New Invoice</h3>
-                <p className="text-sm text-muted-foreground">Create a new invoice</p>
-              </CardContent>
-            </Card>
-
-            <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => navigate("/invoices")}>
+          {/* Stats Overview */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <Card>
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <FileText className="h-8 w-8 text-blue-500" />
                 </div>
               </CardHeader>
               <CardContent>
-                <h3 className="font-semibold text-lg">View Invoices</h3>
-                <p className="text-sm text-muted-foreground">
+                <h3 className="font-semibold text-lg">Total Invoices</h3>
+                <p className="text-3xl font-bold mt-2">
                   {invoices === undefined ? (
-                    <Loader2 className="h-4 w-4 animate-spin inline" />
+                    <Loader2 className="h-6 w-6 animate-spin inline" />
                   ) : (
-                    `${invoices.length} total invoices`
+                    invoices.length
                   )}
                 </p>
               </CardContent>
             </Card>
 
-            <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => navigate("/customers")}>
+            <Card>
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <Users className="h-8 w-8 text-green-500" />
@@ -112,17 +109,17 @@ export default function Dashboard() {
               </CardHeader>
               <CardContent>
                 <h3 className="font-semibold text-lg">Customers</h3>
-                <p className="text-sm text-muted-foreground">
+                <p className="text-3xl font-bold mt-2">
                   {customers === undefined ? (
-                    <Loader2 className="h-4 w-4 animate-spin inline" />
+                    <Loader2 className="h-6 w-6 animate-spin inline" />
                   ) : (
-                    `${customers.length} customers`
+                    customers.length
                   )}
                 </p>
               </CardContent>
             </Card>
 
-            <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => navigate("/products")}>
+            <Card>
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <Package className="h-8 w-8 text-orange-500" />
@@ -130,18 +127,32 @@ export default function Dashboard() {
               </CardHeader>
               <CardContent>
                 <h3 className="font-semibold text-lg">Products</h3>
-                <p className="text-sm text-muted-foreground">
+                <p className="text-3xl font-bold mt-2">
                   {products === undefined ? (
-                    <Loader2 className="h-4 w-4 animate-spin inline" />
+                    <Loader2 className="h-6 w-6 animate-spin inline" />
                   ) : (
-                    `${products.length} products`
+                    products.length
                   )}
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <Building2 className="h-8 w-8 text-purple-500" />
+                </div>
+              </CardHeader>
+              <CardContent>
+                <h3 className="font-semibold text-lg">Workspace</h3>
+                <p className="text-sm font-semibold mt-2 capitalize">
+                  {workspace?.plan || "Loading..."} Plan
                 </p>
               </CardContent>
             </Card>
           </div>
 
-          {/* Stats Overview */}
+          {/* Invoice Stats */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
             <Card>
               <CardHeader>
@@ -176,39 +187,39 @@ export default function Dashboard() {
             </Card>
           </div>
 
-          {/* Recent Invoices */}
+          {/* Workspace Info */}
           <Card>
             <CardHeader>
-              <CardTitle>Recent Invoices</CardTitle>
-              <CardDescription>Your latest invoices</CardDescription>
+              <CardTitle>Workspace Information</CardTitle>
+              <CardDescription>Current workspace details</CardDescription>
             </CardHeader>
             <CardContent>
-              {invoices === undefined ? (
+              {workspace === undefined ? (
                 <div className="flex justify-center py-8">
                   <Loader2 className="h-8 w-8 animate-spin" />
                 </div>
-              ) : invoices.length === 0 ? (
+              ) : workspace === null ? (
                 <div className="text-center py-8 text-muted-foreground">
-                  No invoices yet. Create your first invoice!
+                  No workspace found
                 </div>
               ) : (
-                <div className="space-y-4">
-                  {invoices.slice(0, 5).map((invoice) => (
-                    <div
-                      key={invoice._id}
-                      className="flex items-center justify-between p-4 border rounded-lg hover:bg-accent cursor-pointer transition-colors"
-                      onClick={() => navigate(`/invoice/${invoice._id}`)}
-                    >
-                      <div>
-                        <div className="font-semibold">{invoice.invoiceNo}</div>
-                        <div className="text-sm text-muted-foreground">{invoice.customerName}</div>
-                      </div>
-                      <div className="text-right">
-                        <div className="font-semibold">₹{invoice.grandTotal.toFixed(2)}</div>
-                        <div className="text-sm text-muted-foreground capitalize">{invoice.status}</div>
-                      </div>
-                    </div>
-                  ))}
+                <div className="space-y-3">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Workspace Name:</span>
+                    <span className="font-semibold">{workspace.name}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Plan:</span>
+                    <span className="font-semibold capitalize">{workspace.plan}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Max Users:</span>
+                    <span className="font-semibold">{workspace.maxUsers}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Status:</span>
+                    <span className="font-semibold">{workspace.isActive ? "Active" : "Inactive"}</span>
+                  </div>
                 </div>
               )}
             </CardContent>
