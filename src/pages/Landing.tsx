@@ -8,6 +8,7 @@ export default function Landing() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const isSuperAdmin = user?.email === "abhichtrvd@gmail.com";
+  const canAccessAdmin = isSuperAdmin || !!user?.isCoreAdmin;
 
   return (
     <div className="min-h-screen bg-background">
@@ -15,13 +16,13 @@ export default function Landing() {
       <header className="border-b bg-card">
         <div className="container mx-auto px-4 py-3 md:py-4 flex items-center justify-between">
           <div className="flex items-center gap-2 md:gap-3">
-            <img src="/logo.svg" alt="Logo" className="h-8 w-8 md:h-10 md:w-10" />
+            <img src="/logo.svg" alt="Logo" className="h-8 w-8 md:h-10 md:w-10 cursor-pointer" onClick={() => navigate("/")} />
             <span className="text-lg md:text-xl font-bold tracking-tight">Invoice Calc Pro</span>
           </div>
           <div className="flex items-center gap-2">
             {user ? (
               <>
-                {isSuperAdmin && (
+                {canAccessAdmin && (
                   <Button variant="outline" size="sm" onClick={() => navigate("/dashboard")} className="hidden sm:flex">
                     <Settings className="h-4 w-4 sm:mr-2" />
                     <span className="hidden sm:inline">Admin Panel</span>
