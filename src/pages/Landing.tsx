@@ -1,12 +1,13 @@
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { motion } from "framer-motion";
-import { Calculator, FileText, TrendingUp, Zap } from "lucide-react";
+import { Calculator, FileText, TrendingUp, Zap, Settings } from "lucide-react";
 import { useNavigate } from "react-router";
 
 export default function Landing() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const isSuperAdmin = user?.email === "abhichtrvd@gmail.com";
 
   return (
     <div className="min-h-screen bg-background">
@@ -19,9 +20,17 @@ export default function Landing() {
           </div>
           <div className="flex items-center gap-2">
             {user ? (
-              <Button onClick={() => navigate("/calculator")}>
-                Go to Calculator
-              </Button>
+              <>
+                {isSuperAdmin && (
+                  <Button variant="outline" onClick={() => navigate("/dashboard")}>
+                    <Settings className="h-4 w-4 mr-2" />
+                    Admin Panel
+                  </Button>
+                )}
+                <Button onClick={() => navigate("/calculator")}>
+                  Go to Calculator
+                </Button>
+              </>
             ) : (
               <Button onClick={() => navigate("/auth")}>
                 Get Started
