@@ -46,7 +46,7 @@ export default function Dashboard() {
     );
   }
 
-  const isSuperAdmin = user.email === "abhichtrvd@gmail.com";
+  const isSuperAdmin = user?.email === "abhichtrvd@gmail.com";
   
   const pendingUsers = useQuery(api.userApprovals.listPendingUsers, isSuperAdmin ? {} : "skip");
   const approveUser = useMutation(api.userApprovals.approveUser);
