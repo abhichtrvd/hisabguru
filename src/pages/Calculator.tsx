@@ -705,7 +705,7 @@ export default function Calculator() {
                                             step="0.01"
                                             value={item.taxRate || ""}
                                             onChange={(e) => {
-                                              const val = e.target.value === "" ? 0 : Number(e.target.value);
+                                              const val = e.target.value === "" ? 0 : roundToTwo(Number(e.target.value));
                                               updateLineItem(invoice.id, item.id, { taxRate: val });
                                             }}
                                             placeholder="0"
