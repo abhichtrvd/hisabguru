@@ -124,6 +124,12 @@ export default function Calculator() {
     ));
   };
 
+  const updateInvoiceName = (invoiceId: string, newName: string) => {
+    setInvoices(invoices.map(inv => 
+      inv.id === invoiceId ? { ...inv, name: newName } : inv
+    ));
+  };
+
   const toggleReverseCalc = (invoiceId: string, itemId: string) => {
     setInvoices(invoices.map(inv => 
       inv.id === invoiceId ? {
@@ -397,8 +403,13 @@ export default function Calculator() {
                               <ChevronDown className="h-5 w-5" />
                             )}
                           </Button>
-                          <div>
-                            <CardTitle>{invoice.name}</CardTitle>
+                          <div className="flex-1">
+                            <Input
+                              value={invoice.name}
+                              onChange={(e) => updateInvoiceName(invoice.id, e.target.value)}
+                              className="font-semibold text-lg h-9 mb-1"
+                              placeholder="Invoice name"
+                            />
                             <CardDescription>
                               {invoice.lineItems.length} item(s) • Grand Total: ₹{grandTotal.toFixed(2)}
                             </CardDescription>
