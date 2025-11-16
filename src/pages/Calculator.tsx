@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/hooks/use-auth";
 import { calculateLineItem, calculateInvoiceTotals, roundToTwo, calculateDP, calculateInferredAdditionalDiscount } from "@/utils/invoiceCalculations";
-import { Plus, Trash2, Calculator as CalcIcon, Settings, Loader2, FileText } from "lucide-react";
+import { Plus, Trash2, Calculator as CalcIcon, Settings, Loader2, FileText, ChevronDown, ChevronUp } from "lucide-react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router";
 import { useState } from "react";
@@ -37,12 +37,19 @@ interface LineItem {
   targetNetTaxable?: number;
 }
 
+interface Invoice {
+  id: string;
+  name: string;
+  lineItems: LineItem[];
+  isExpanded: boolean;
+}
+
 export default function Calculator() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   
   const [enableCgstSgst, setEnableCgstSgst] = useState(true);
-  const [lineItems, setLineItems] = useState<LineItem[]>([]);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   
   const createInvoice = useMutation(api.invoices.create);
@@ -54,7 +61,29 @@ export default function Calculator() {
     return null;
   }
 
-  const addLineItem = () => {
+  const addInvoice = () => {
+    const newInvoice: Invoice = {
+      id: Math.random().toString(36).substr(2, 9),
+      name: `Invoice ${invoices.length + 1}`,
+      lineItems: [],
+      isExpanded: true,
+    };
+    setInvoices([...invoices, newInvoice]);
+    toast.success("Invoice added");
+  };
+
+  const removeInvoice = (invoiceId: string) => {
+    setInvoices(invoices.filter(inv => inv.id !== invoiceId));
+    toast.success("Invoice removed");
+  };
+
+  const toggleInvoiceExpand = (invoiceId: string) => {
+    setInvoices(invoices.map(inv => 
+      inv.id === invoiceId ? { ...inv, isExpanded: !inv.isExpanded } : inv
+    ));
+  };
+
+  const addLineItem = (invoiceId: string) => {
     const newItem: LineItem = {
       id: Math.random().toString(36).substr(2, 9),
       productName: "",
@@ -71,33 +100,43 @@ export default function Calculator() {
       taxRate: 0,
       profitMarginPct: 0,
     };
-    setLineItems([...lineItems, newItem]);
+    setInvoices(invoices.map(inv => 
+      inv.id === invoiceId ? { ...inv, lineItems: [...inv.lineItems, newItem] } : inv
+    ));
     toast.success("Line item added");
   };
 
-  const removeLineItem = (id: string) => {
-    setLineItems(lineItems.filter(item => item.id !== id));
+  const removeLineItem = (invoiceId: string, itemId: string) => {
+    setInvoices(invoices.map(inv => 
+      inv.id === invoiceId ? { ...inv, lineItems: inv.lineItems.filter(item => item.id !== itemId) } : inv
+    ));
     toast.success("Line item removed");
   };
 
-  const updateLineItem = (id: string, updates: Partial<LineItem>) => {
-    setLineItems(lineItems.map(item => 
-      item.id === id ? { ...item, ...updates } : item
+  const updateLineItem = (invoiceId: string, itemId: string, updates: Partial<LineItem>) => {
+    setInvoices(invoices.map(inv => 
+      inv.id === invoiceId ? {
+        ...inv,
+        lineItems: inv.lineItems.map(item => 
+          item.id === itemId ? { ...item, ...updates } : item
+        )
+      } : inv
     ));
   };
 
-  const toggleReverseCalc = (id: string) => {
-    setLineItems(lineItems.map(item => {
-      if (item.id === id) {
-        return { ...item, reverseCalcMode: !item.reverseCalcMode };
-      }
-      return item;
-    }));
+  const toggleReverseCalc = (invoiceId: string, itemId: string) => {
+    setInvoices(invoices.map(inv => 
+      inv.id === invoiceId ? {
+        ...inv,
+        lineItems: inv.lineItems.map(item => 
+          item.id === itemId ? { ...item, reverseCalcMode: !item.reverseCalcMode } : item
+        )
+      } : inv
+    ));
   };
 
-  const calculateResults = () => {
+  const calculateResults = (lineItems: LineItem[]) => {
     return lineItems.map(item => {
-      // If reverse calc mode is enabled and target net taxable is provided
       if (item.reverseCalcMode && item.targetNetTaxable !== undefined) {
         const dp = calculateDP(
           item.mrp,
@@ -114,14 +153,12 @@ export default function Calculator() {
           schemeDiscountTotal = roundToTwo(item.schemeDiscAmount);
         }
 
-        // Calculate inferred additional discount
         const inferred = calculateInferredAdditionalDiscount(
           orderAmount,
           schemeDiscountTotal,
           item.targetNetTaxable
         );
 
-        // Use the inferred values for calculation
         const result = calculateLineItem({
           mrp: item.mrp,
           dealerDiscountType: item.dealerDiscountType,
@@ -146,7 +183,6 @@ export default function Calculator() {
         } as LineItem & typeof result & { inferredAdditionalDiscPct: number; inferredAdditionalDiscAmount: number };
       }
 
-      // Normal calculation
       const result = calculateLineItem({
         mrp: item.mrp,
         dealerDiscountType: item.dealerDiscountType,
@@ -171,14 +207,13 @@ export default function Calculator() {
     });
   };
 
-  const saveCalculation = async () => {
-    if (lineItems.length === 0) {
+  const saveInvoiceCalculation = async (invoice: Invoice) => {
+    if (invoice.lineItems.length === 0) {
       toast.error("No items to save");
       return;
     }
 
-    // Validate that all items have product name, pack size, and company name
-    const invalidItems = lineItems.filter(item => !item.productName.trim() || !item.packSize.trim() || !item.companyName.trim());
+    const invalidItems = invoice.lineItems.filter(item => !item.productName.trim() || !item.packSize.trim() || !item.companyName.trim());
     if (invalidItems.length > 0) {
       toast.error("All items must have a product name, pack size, and company name");
       return;
@@ -186,8 +221,7 @@ export default function Calculator() {
 
     setIsSaving(true);
     try {
-      // Calculate results first
-      const calculatedResults = calculateResults();
+      const calculatedResults = calculateResults(invoice.lineItems);
       const calculatedTotals = calculateInvoiceTotals(calculatedResults.map(r => ({
         netTaxable: r.netTaxable,
         taxAmount: r.taxAmount,
@@ -195,17 +229,15 @@ export default function Calculator() {
       })));
       const calculatedGrandTotal = roundToTwo(calculatedTotals.netTaxableTotal + calculatedTotals.taxTotal);
 
-      // Create invoice
       const invoiceId = await createInvoice({
-        customerName: "Quick Calculation",
+        customerName: invoice.name,
         invoiceDate: Date.now(),
         currency: "INR",
         notes: "Saved from calculator",
       });
 
-      // Save each line item
       for (let i = 0; i < calculatedResults.length; i++) {
-        const item = lineItems[i];
+        const item = invoice.lineItems[i];
         const result = calculatedResults[i];
         
         await createInvoiceItem({
@@ -240,7 +272,6 @@ export default function Calculator() {
         });
       }
 
-      // Update invoice totals
       await updateInvoiceTotals({
         invoiceId,
         netTaxableTotal: calculatedTotals.netTaxableTotal,
@@ -259,17 +290,10 @@ export default function Calculator() {
     }
   };
 
-  const results = calculateResults();
-  const totals = calculateInvoiceTotals(results.map(r => ({
-    netTaxable: r.netTaxable,
-    taxAmount: r.taxAmount,
-    taxRate: r.taxRate,
-  })));
-
-  const grandTotal = roundToTwo(totals.netTaxableTotal + totals.taxTotal);
-
-  const clearAll = () => {
-    setLineItems([]);
+  const clearInvoice = (invoiceId: string) => {
+    setInvoices(invoices.map(inv => 
+      inv.id === invoiceId ? { ...inv, lineItems: [] } : inv
+    ));
     toast.success("All items cleared");
   };
 
@@ -314,31 +338,10 @@ export default function Calculator() {
           {/* Controls */}
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-4">
-              <Button onClick={addLineItem} size="lg">
+              <Button onClick={addInvoice} size="lg">
                 <Plus className="h-4 w-4 mr-2" />
-                Add Line Item
+                Add Invoice
               </Button>
-              {lineItems.length > 0 && (
-                <>
-                  <Button onClick={clearAll} variant="outline" size="lg">
-                    <Trash2 className="h-4 w-4 mr-2" />
-                    Clear All
-                  </Button>
-                  <Button onClick={saveCalculation} variant="default" size="lg" disabled={isSaving}>
-                    {isSaving ? (
-                      <>
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                        Saving...
-                      </>
-                    ) : (
-                      <>
-                        <FileText className="h-4 w-4 mr-2" />
-                        Save Calculation
-                      </>
-                    )}
-                  </Button>
-                </>
-              )}
             </div>
             <div className="flex items-center gap-2">
               <Label htmlFor="cgst-toggle">Split CGST/SGST:</Label>
@@ -357,382 +360,469 @@ export default function Calculator() {
             </div>
           </div>
 
-          {lineItems.length === 0 ? (
+          {invoices.length === 0 ? (
             <Card className="py-16">
               <CardContent className="flex flex-col items-center justify-center text-center">
                 <CalcIcon className="h-16 w-16 text-muted-foreground mb-4" />
-                <h3 className="text-xl font-semibold mb-2">No items added yet</h3>
+                <h3 className="text-xl font-semibold mb-2">No invoices added yet</h3>
                 <p className="text-muted-foreground mb-4">
-                  Click "Add Line Item" to start calculating
+                  Click "Add Invoice" to start calculating
                 </p>
               </CardContent>
             </Card>
           ) : (
-            <>
-              {/* Line Items */}
-              <div className="space-y-4 mb-8">
-                {lineItems.map((item, index) => (
-                  <Card key={item.id}>
+            <div className="space-y-6">
+              {invoices.map((invoice) => {
+                const results = calculateResults(invoice.lineItems);
+                const totals = calculateInvoiceTotals(results.map(r => ({
+                  netTaxable: r.netTaxable,
+                  taxAmount: r.taxAmount,
+                  taxRate: r.taxRate,
+                })));
+                const grandTotal = roundToTwo(totals.netTaxableTotal + totals.taxTotal);
+
+                return (
+                  <Card key={invoice.id}>
                     <CardHeader className="pb-3">
                       <div className="flex items-center justify-between">
-                        <CardTitle className="text-lg">Line Item #{index + 1}</CardTitle>
-                        <div className="flex items-center gap-2">
-                          <Button
-                            variant={item.reverseCalcMode ? "default" : "outline"}
-                            size="sm"
-                            onClick={() => toggleReverseCalc(item.id)}
-                          >
-                            {item.reverseCalcMode ? "Reverse Calc ON" : "Reverse Calc OFF"}
-                          </Button>
+                        <div className="flex items-center gap-3">
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => removeLineItem(item.id)}
+                            onClick={() => toggleInvoiceExpand(invoice.id)}
+                          >
+                            {invoice.isExpanded ? (
+                              <ChevronUp className="h-5 w-5" />
+                            ) : (
+                              <ChevronDown className="h-5 w-5" />
+                            )}
+                          </Button>
+                          <div>
+                            <CardTitle>{invoice.name}</CardTitle>
+                            <CardDescription>
+                              {invoice.lineItems.length} item(s) • Grand Total: ₹{grandTotal.toFixed(2)}
+                            </CardDescription>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {invoice.lineItems.length > 0 && (
+                            <>
+                              <Button onClick={() => clearInvoice(invoice.id)} variant="outline" size="sm">
+                                <Trash2 className="h-4 w-4 mr-2" />
+                                Clear All
+                              </Button>
+                              <Button onClick={() => saveInvoiceCalculation(invoice)} variant="default" size="sm" disabled={isSaving}>
+                                {isSaving ? (
+                                  <>
+                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                    Saving...
+                                  </>
+                                ) : (
+                                  <>
+                                    <FileText className="h-4 w-4 mr-2" />
+                                    Save
+                                  </>
+                                )}
+                              </Button>
+                            </>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => removeInvoice(invoice.id)}
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
                       </div>
                     </CardHeader>
-                    <CardContent>
-                      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-                        {/* Product Info */}
-                        <div>
-                          <Label className="text-xs">Product Name</Label>
-                          <Input
-                            value={item.productName}
-                            onChange={(e) => updateLineItem(item.id, { productName: e.target.value })}
-                            placeholder="Enter product"
-                            className="h-9"
-                          />
-                        </div>
-                        <div>
-                          <Label className="text-xs">Pack Size</Label>
-                          <Input
-                            value={item.packSize}
-                            onChange={(e) => updateLineItem(item.id, { packSize: e.target.value })}
-                            placeholder="e.g., 10x10"
-                            className="h-9"
-                          />
-                        </div>
-                        <div>
-                          <Label className="text-xs">Company Name</Label>
-                          <Input
-                            value={item.companyName}
-                            onChange={(e) => updateLineItem(item.id, { companyName: e.target.value })}
-                            placeholder="Enter company"
-                            className="h-9"
-                          />
-                        </div>
-                        <div>
-                          <Label className="text-xs">MRP (₹)</Label>
-                          <Input
-                            type="number"
-                            step="0.01"
-                            value={item.mrp || ""}
-                            onChange={(e) => {
-                              const val = e.target.value === "" ? 0 : Number(e.target.value);
-                              updateLineItem(item.id, { mrp: val });
-                            }}
-                            placeholder="0.00"
-                            className="h-9"
-                          />
-                        </div>
-                        <div>
-                          <Label className="text-xs">Quantity</Label>
-                          <Input
-                            type="number"
-                            value={item.qty || ""}
-                            onChange={(e) => {
-                              const val = e.target.value === "" ? 0 : parseInt(e.target.value, 10);
-                              updateLineItem(item.id, { qty: val });
-                            }}
-                            placeholder="1"
-                            className="h-9"
-                          />
-                        </div>
 
-                        {/* Dealer Discount - Type and Value side by side */}
-                        <div className="col-span-2 grid grid-cols-2 gap-2">
-                          <div>
-                            <Label className="text-xs">Dealer Disc Type</Label>
-                            <Select
-                              value={item.dealerDiscountType}
-                              onValueChange={(val: "percent" | "amount") => 
-                                updateLineItem(item.id, { dealerDiscountType: val })
-                              }
-                            >
-                              <SelectTrigger className="h-9">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="percent">%</SelectItem>
-                                <SelectItem value="amount">₹</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div>
-                            <Label className="text-xs">
-                              {item.dealerDiscountType === "percent" ? "Dealer Disc (%)" : "Dealer Disc (₹)"}
-                            </Label>
-                            <Input
-                              type="number"
-                              step="0.01"
-                              value={
-                                item.dealerDiscountType === "percent"
-                                  ? item.dealerDiscountPct || ""
-                                  : item.dealerDiscountAmount || ""
-                              }
-                              onChange={(e) => {
-                                const val = e.target.value === "" ? 0 : Number(e.target.value);
-                                updateLineItem(item.id, 
-                                  item.dealerDiscountType === "percent"
-                                    ? { dealerDiscountPct: val }
-                                    : { dealerDiscountAmount: val }
-                                );
-                              }}
-                              placeholder="0"
-                              className="h-9"
-                            />
-                          </div>
-                        </div>
+                    {invoice.isExpanded && (
+                      <CardContent>
+                        <div className="space-y-4">
+                          <Button onClick={() => addLineItem(invoice.id)} size="sm">
+                            <Plus className="h-4 w-4 mr-2" />
+                            Add Line Item
+                          </Button>
 
-                        {/* Scheme Discount - Type and Value side by side */}
-                        <div className="col-span-2 grid grid-cols-2 gap-2">
-                          <div>
-                            <Label className="text-xs">Scheme Disc Type</Label>
-                            <Select
-                              value={item.schemeDiscType}
-                              onValueChange={(val: "percent" | "amount") => 
-                                updateLineItem(item.id, { schemeDiscType: val })
-                              }
-                            >
-                              <SelectTrigger className="h-9">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="percent">%</SelectItem>
-                                <SelectItem value="amount">₹</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div>
-                            <Label className="text-xs">
-                              {item.schemeDiscType === "percent" ? "Scheme Disc (%)" : "Scheme Disc (₹)"}
-                            </Label>
-                            <Input
-                              type="number"
-                              step="0.01"
-                              value={
-                                item.schemeDiscType === "percent"
-                                  ? item.schemeDiscPct || ""
-                                  : item.schemeDiscAmount || ""
-                              }
-                              onChange={(e) => {
-                                const val = e.target.value === "" ? 0 : Number(e.target.value);
-                                updateLineItem(item.id, 
-                                  item.schemeDiscType === "percent"
-                                    ? { schemeDiscPct: val }
-                                    : { schemeDiscAmount: val }
-                                );
-                              }}
-                              placeholder="0"
-                              className="h-9"
-                            />
-                          </div>
-                        </div>
+                          {invoice.lineItems.length === 0 ? (
+                            <div className="text-center py-8 text-muted-foreground">
+                              No line items yet. Click "Add Line Item" to start.
+                            </div>
+                          ) : (
+                            <>
+                              {/* Line Items */}
+                              <div className="space-y-4">
+                                {invoice.lineItems.map((item, index) => (
+                                  <Card key={item.id}>
+                                    <CardHeader className="pb-3">
+                                      <div className="flex items-center justify-between">
+                                        <CardTitle className="text-lg">Line Item #{index + 1}</CardTitle>
+                                        <div className="flex items-center gap-2">
+                                          <Button
+                                            variant={item.reverseCalcMode ? "default" : "outline"}
+                                            size="sm"
+                                            onClick={() => toggleReverseCalc(invoice.id, item.id)}
+                                          >
+                                            {item.reverseCalcMode ? "Reverse Calc ON" : "Reverse Calc OFF"}
+                                          </Button>
+                                          <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => removeLineItem(invoice.id, item.id)}
+                                          >
+                                            <Trash2 className="h-4 w-4" />
+                                          </Button>
+                                        </div>
+                                      </div>
+                                    </CardHeader>
+                                    <CardContent>
+                                      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+                                        {/* Product Info */}
+                                        <div>
+                                          <Label className="text-xs">Product Name</Label>
+                                          <Input
+                                            value={item.productName}
+                                            onChange={(e) => updateLineItem(invoice.id, item.id, { productName: e.target.value })}
+                                            placeholder="Enter product"
+                                            className="h-9"
+                                          />
+                                        </div>
+                                        <div>
+                                          <Label className="text-xs">Pack Size</Label>
+                                          <Input
+                                            value={item.packSize}
+                                            onChange={(e) => updateLineItem(invoice.id, item.id, { packSize: e.target.value })}
+                                            placeholder="e.g., 10x10"
+                                            className="h-9"
+                                          />
+                                        </div>
+                                        <div>
+                                          <Label className="text-xs">Company Name</Label>
+                                          <Input
+                                            value={item.companyName}
+                                            onChange={(e) => updateLineItem(invoice.id, item.id, { companyName: e.target.value })}
+                                            placeholder="Enter company"
+                                            className="h-9"
+                                          />
+                                        </div>
+                                        <div>
+                                          <Label className="text-xs">MRP (₹)</Label>
+                                          <Input
+                                            type="number"
+                                            step="0.01"
+                                            value={item.mrp || ""}
+                                            onChange={(e) => {
+                                              const val = e.target.value === "" ? 0 : Number(e.target.value);
+                                              updateLineItem(invoice.id, item.id, { mrp: val });
+                                            }}
+                                            placeholder="0.00"
+                                            className="h-9"
+                                          />
+                                        </div>
+                                        <div>
+                                          <Label className="text-xs">Quantity</Label>
+                                          <Input
+                                            type="number"
+                                            value={item.qty || ""}
+                                            onChange={(e) => {
+                                              const val = e.target.value === "" ? 0 : parseInt(e.target.value, 10);
+                                              updateLineItem(invoice.id, item.id, { qty: val });
+                                            }}
+                                            placeholder="1"
+                                            className="h-9"
+                                          />
+                                        </div>
 
-                        {/* Additional Discount - Type and Value side by side (or Target Net Taxable) */}
-                        {!item.reverseCalcMode ? (
-                          <div className="col-span-2 grid grid-cols-2 gap-2">
-                            <div>
-                              <Label className="text-xs">Additional Disc Type</Label>
-                              <Select
-                                value={item.additionalDiscType}
-                                onValueChange={(val: "percent" | "amount") => 
-                                  updateLineItem(item.id, { additionalDiscType: val })
-                                }
-                              >
-                                <SelectTrigger className="h-9">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="percent">%</SelectItem>
-                                  <SelectItem value="amount">₹</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-                            <div>
-                              <Label className="text-xs">
-                                {item.additionalDiscType === "percent" ? "Additional Disc (%)" : "Additional Disc (₹)"}
-                              </Label>
-                              <Input
-                                type="number"
-                                step="0.01"
-                                value={
-                                  item.additionalDiscType === "percent"
-                                    ? item.additionalDiscPct || ""
-                                    : item.additionalDiscAmount || ""
-                                }
-                                onChange={(e) => {
-                                  const val = e.target.value === "" ? 0 : Number(e.target.value);
-                                  updateLineItem(item.id, 
-                                    item.additionalDiscType === "percent"
-                                      ? { additionalDiscPct: val }
-                                      : { additionalDiscAmount: val }
-                                  );
-                                }}
-                                placeholder="0"
-                                className="h-9"
-                              />
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="col-span-2">
-                            <Label className="text-xs">Target Net Taxable (₹)</Label>
-                            <Input
-                              type="number"
-                              step="0.01"
-                              value={item.targetNetTaxable || ""}
-                              onChange={(e) => {
-                                const val = e.target.value === "" ? 0 : Number(e.target.value);
-                                updateLineItem(item.id, { targetNetTaxable: val });
-                              }}
-                              placeholder="Enter net taxable"
-                              className="border-primary h-9"
-                            />
-                          </div>
-                        )}
+                                        {/* Dealer Discount */}
+                                        <div className="col-span-2 grid grid-cols-2 gap-2">
+                                          <div>
+                                            <Label className="text-xs">Dealer Disc Type</Label>
+                                            <Select
+                                              value={item.dealerDiscountType}
+                                              onValueChange={(val: "percent" | "amount") => 
+                                                updateLineItem(invoice.id, item.id, { dealerDiscountType: val })
+                                              }
+                                            >
+                                              <SelectTrigger className="h-9">
+                                                <SelectValue />
+                                              </SelectTrigger>
+                                              <SelectContent>
+                                                <SelectItem value="percent">%</SelectItem>
+                                                <SelectItem value="amount">₹</SelectItem>
+                                              </SelectContent>
+                                            </Select>
+                                          </div>
+                                          <div>
+                                            <Label className="text-xs">
+                                              {item.dealerDiscountType === "percent" ? "Dealer Disc (%)" : "Dealer Disc (₹)"}
+                                            </Label>
+                                            <Input
+                                              type="number"
+                                              step="0.01"
+                                              value={
+                                                item.dealerDiscountType === "percent"
+                                                  ? item.dealerDiscountPct || ""
+                                                  : item.dealerDiscountAmount || ""
+                                              }
+                                              onChange={(e) => {
+                                                const val = e.target.value === "" ? 0 : Number(e.target.value);
+                                                updateLineItem(invoice.id, item.id, 
+                                                  item.dealerDiscountType === "percent"
+                                                    ? { dealerDiscountPct: val }
+                                                    : { dealerDiscountAmount: val }
+                                                );
+                                              }}
+                                              placeholder="0"
+                                              className="h-9"
+                                            />
+                                          </div>
+                                        </div>
 
-                        {/* Tax & Profit */}
-                        <div>
-                          <Label className="text-xs">Tax Rate (%)</Label>
-                          <Input
-                            type="number"
-                            step="0.01"
-                            value={item.taxRate || ""}
-                            onChange={(e) => {
-                              const val = e.target.value === "" ? 0 : Number(e.target.value);
-                              updateLineItem(item.id, { taxRate: val });
-                            }}
-                            placeholder="5"
-                            className="h-9"
-                          />
-                        </div>
-                        <div>
-                          <Label className="text-xs">Profit Margin (%)</Label>
-                          <Input
-                            type="number"
-                            step="0.01"
-                            value={item.profitMarginPct || ""}
-                            onChange={(e) => {
-                              const val = e.target.value === "" ? undefined : Number(e.target.value);
-                              updateLineItem(item.id, { profitMarginPct: val });
-                            }}
-                            placeholder="Optional"
-                            className="h-9"
-                          />
-                        </div>
-                      </div>
+                                        {/* Scheme Discount */}
+                                        <div className="col-span-2 grid grid-cols-2 gap-2">
+                                          <div>
+                                            <Label className="text-xs">Scheme Disc Type</Label>
+                                            <Select
+                                              value={item.schemeDiscType}
+                                              onValueChange={(val: "percent" | "amount") => 
+                                                updateLineItem(invoice.id, item.id, { schemeDiscType: val })
+                                              }
+                                            >
+                                              <SelectTrigger className="h-9">
+                                                <SelectValue />
+                                              </SelectTrigger>
+                                              <SelectContent>
+                                                <SelectItem value="percent">%</SelectItem>
+                                                <SelectItem value="amount">₹</SelectItem>
+                                              </SelectContent>
+                                            </Select>
+                                          </div>
+                                          <div>
+                                            <Label className="text-xs">
+                                              {item.schemeDiscType === "percent" ? "Scheme Disc (%)" : "Scheme Disc (₹)"}
+                                            </Label>
+                                            <Input
+                                              type="number"
+                                              step="0.01"
+                                              value={
+                                                item.schemeDiscType === "percent"
+                                                  ? item.schemeDiscPct || ""
+                                                  : item.schemeDiscAmount || ""
+                                              }
+                                              onChange={(e) => {
+                                                const val = e.target.value === "" ? 0 : Number(e.target.value);
+                                                updateLineItem(invoice.id, item.id, 
+                                                  item.schemeDiscType === "percent"
+                                                    ? { schemeDiscPct: val }
+                                                    : { schemeDiscAmount: val }
+                                                );
+                                              }}
+                                              placeholder="0"
+                                              className="h-9"
+                                            />
+                                          </div>
+                                        </div>
 
-                      {/* Calculated Results for this line */}
-                      {results[index] && (
-                        <div className="mt-4 pt-4 border-t">
-                          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 text-sm">
-                            <div>
-                              <p className="text-muted-foreground text-xs">DP</p>
-                              <p className="font-semibold">₹{results[index].dp.toFixed(2)}</p>
-                            </div>
-                            <div>
-                              <p className="text-muted-foreground text-xs">Order Amount</p>
-                              <p className="font-semibold">₹{results[index].orderAmount.toFixed(2)}</p>
-                            </div>
-                            <div>
-                              <p className="text-muted-foreground text-xs">Net Taxable</p>
-                              <p className="font-semibold">₹{results[index].netTaxable.toFixed(2)}</p>
-                            </div>
-                            <div>
-                              <p className="text-muted-foreground text-xs">Tax Amount</p>
-                              <p className="font-semibold">₹{results[index].taxAmount.toFixed(2)}</p>
-                            </div>
-                            {enableCgstSgst && results[index].cgst !== undefined && (
-                              <>
-                                <div>
-                                  <p className="text-muted-foreground text-xs">CGST</p>
-                                  <p className="font-semibold">₹{results[index].cgst!.toFixed(2)}</p>
-                                </div>
-                                <div>
-                                  <p className="text-muted-foreground text-xs">SGST</p>
-                                  <p className="font-semibold">₹{results[index].sgst!.toFixed(2)}</p>
-                                </div>
-                              </>
-                            )}
-                            <div>
-                              <p className="text-muted-foreground text-xs">Line Total</p>
-                              <p className="font-semibold text-primary">₹{results[index].lineTotal.toFixed(2)}</p>
-                            </div>
-                            {results[index].suggestedPrice && (
-                              <div>
-                                <p className="text-muted-foreground text-xs">Suggested Price</p>
-                                <p className="font-semibold text-green-600">₹{results[index].suggestedPrice!.toFixed(2)}</p>
+                                        {/* Additional Discount or Target Net Taxable */}
+                                        {!item.reverseCalcMode ? (
+                                          <div className="col-span-2 grid grid-cols-2 gap-2">
+                                            <div>
+                                              <Label className="text-xs">Additional Disc Type</Label>
+                                              <Select
+                                                value={item.additionalDiscType}
+                                                onValueChange={(val: "percent" | "amount") => 
+                                                  updateLineItem(invoice.id, item.id, { additionalDiscType: val })
+                                                }
+                                              >
+                                                <SelectTrigger className="h-9">
+                                                  <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                  <SelectItem value="percent">%</SelectItem>
+                                                  <SelectItem value="amount">₹</SelectItem>
+                                                </SelectContent>
+                                              </Select>
+                                            </div>
+                                            <div>
+                                              <Label className="text-xs">
+                                                {item.additionalDiscType === "percent" ? "Additional Disc (%)" : "Additional Disc (₹)"}
+                                              </Label>
+                                              <Input
+                                                type="number"
+                                                step="0.01"
+                                                value={
+                                                  item.additionalDiscType === "percent"
+                                                    ? item.additionalDiscPct || ""
+                                                    : item.additionalDiscAmount || ""
+                                                }
+                                                onChange={(e) => {
+                                                  const val = e.target.value === "" ? 0 : Number(e.target.value);
+                                                  updateLineItem(invoice.id, item.id, 
+                                                    item.additionalDiscType === "percent"
+                                                      ? { additionalDiscPct: val }
+                                                      : { additionalDiscAmount: val }
+                                                  );
+                                                }}
+                                                placeholder="0"
+                                                className="h-9"
+                                              />
+                                            </div>
+                                          </div>
+                                        ) : (
+                                          <div className="col-span-2">
+                                            <Label className="text-xs">Target Net Taxable (₹)</Label>
+                                            <Input
+                                              type="number"
+                                              step="0.01"
+                                              value={item.targetNetTaxable || ""}
+                                              onChange={(e) => {
+                                                const val = e.target.value === "" ? 0 : Number(e.target.value);
+                                                updateLineItem(invoice.id, item.id, { targetNetTaxable: val });
+                                              }}
+                                              placeholder="Enter net taxable"
+                                              className="border-primary h-9"
+                                            />
+                                          </div>
+                                        )}
+
+                                        {/* Tax & Profit */}
+                                        <div>
+                                          <Label className="text-xs">Tax Rate (%)</Label>
+                                          <Input
+                                            type="number"
+                                            step="0.01"
+                                            value={item.taxRate || ""}
+                                            onChange={(e) => {
+                                              const val = e.target.value === "" ? 0 : Number(e.target.value);
+                                              updateLineItem(invoice.id, item.id, { taxRate: val });
+                                            }}
+                                            placeholder="0"
+                                            className="h-9"
+                                          />
+                                        </div>
+                                        <div>
+                                          <Label className="text-xs">Profit Margin (%)</Label>
+                                          <Input
+                                            type="number"
+                                            step="0.01"
+                                            value={item.profitMarginPct || ""}
+                                            onChange={(e) => {
+                                              const val = e.target.value === "" ? undefined : Number(e.target.value);
+                                              updateLineItem(invoice.id, item.id, { profitMarginPct: val });
+                                            }}
+                                            placeholder="Optional"
+                                            className="h-9"
+                                          />
+                                        </div>
+                                      </div>
+
+                                      {/* Calculated Results */}
+                                      {results[index] && (
+                                        <div className="mt-4 pt-4 border-t">
+                                          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 text-sm">
+                                            <div>
+                                              <p className="text-muted-foreground text-xs">DP</p>
+                                              <p className="font-semibold">₹{results[index].dp.toFixed(2)}</p>
+                                            </div>
+                                            <div>
+                                              <p className="text-muted-foreground text-xs">Order Amount</p>
+                                              <p className="font-semibold">₹{results[index].orderAmount.toFixed(2)}</p>
+                                            </div>
+                                            <div>
+                                              <p className="text-muted-foreground text-xs">Net Taxable</p>
+                                              <p className="font-semibold">₹{results[index].netTaxable.toFixed(2)}</p>
+                                            </div>
+                                            <div>
+                                              <p className="text-muted-foreground text-xs">Tax Amount</p>
+                                              <p className="font-semibold">₹{results[index].taxAmount.toFixed(2)}</p>
+                                            </div>
+                                            {enableCgstSgst && results[index].cgst !== undefined && (
+                                              <>
+                                                <div>
+                                                  <p className="text-muted-foreground text-xs">CGST</p>
+                                                  <p className="font-semibold">₹{results[index].cgst!.toFixed(2)}</p>
+                                                </div>
+                                                <div>
+                                                  <p className="text-muted-foreground text-xs">SGST</p>
+                                                  <p className="font-semibold">₹{results[index].sgst!.toFixed(2)}</p>
+                                                </div>
+                                              </>
+                                            )}
+                                            <div>
+                                              <p className="text-muted-foreground text-xs">Line Total</p>
+                                              <p className="font-semibold text-primary">₹{results[index].lineTotal.toFixed(2)}</p>
+                                            </div>
+                                            {results[index].suggestedPrice && (
+                                              <div>
+                                                <p className="text-muted-foreground text-xs">Suggested Price</p>
+                                                <p className="font-semibold text-green-600">₹{results[index].suggestedPrice!.toFixed(2)}</p>
+                                              </div>
+                                            )}
+                                            
+                                            {item.reverseCalcMode && 'inferredAdditionalDiscPct' in results[index] && (
+                                              <>
+                                                <div className="col-span-2 bg-primary/5 p-2 rounded">
+                                                  <p className="text-muted-foreground text-xs">Calculated Additional Disc</p>
+                                                  <p className="font-semibold text-primary">
+                                                    {(results[index] as any).inferredAdditionalDiscPct.toFixed(2)}% (₹{(results[index] as any).inferredAdditionalDiscAmount.toFixed(2)})
+                                                  </p>
+                                                </div>
+                                              </>
+                                            )}
+                                          </div>
+                                        </div>
+                                      )}
+                                    </CardContent>
+                                  </Card>
+                                ))}
                               </div>
-                            )}
-                            
-                            {item.reverseCalcMode && 'inferredAdditionalDiscPct' in results[index] && (
-                              <>
-                                <div className="col-span-2 bg-primary/5 p-2 rounded">
-                                  <p className="text-muted-foreground text-xs">Calculated Additional Disc</p>
-                                  <p className="font-semibold text-primary">
-                                    {(results[index] as any).inferredAdditionalDiscPct.toFixed(2)}% (₹{(results[index] as any).inferredAdditionalDiscAmount.toFixed(2)})
-                                  </p>
-                                </div>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
 
-              {/* Summary Totals */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Summary</CardTitle>
-                  <CardDescription>Total calculations across all line items</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    <div className="flex justify-between text-lg">
-                      <span className="text-muted-foreground">Net Taxable Total:</span>
-                      <span className="font-semibold">₹{totals.netTaxableTotal.toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between text-lg">
-                      <span className="text-muted-foreground">Tax Total:</span>
-                      <span className="font-semibold">₹{totals.taxTotal.toFixed(2)}</span>
-                    </div>
-                    
-                    {totals.taxBreakdown.length > 0 && (
-                      <div className="pl-4 space-y-1">
-                        {totals.taxBreakdown.map((tb, idx) => (
-                          <div key={idx} className="flex justify-between text-sm text-muted-foreground">
-                            <span>Tax @ {tb.taxRate}%:</span>
-                            <span>₹{tb.taxAmount.toFixed(2)}</span>
-                          </div>
-                        ))}
-                      </div>
+                              {/* Summary */}
+                              <Card>
+                                <CardHeader>
+                                  <CardTitle>Summary</CardTitle>
+                                  <CardDescription>Total calculations for this invoice</CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                  <div className="space-y-3">
+                                    <div className="flex justify-between text-lg">
+                                      <span className="text-muted-foreground">Net Taxable Total:</span>
+                                      <span className="font-semibold">₹{totals.netTaxableTotal.toFixed(2)}</span>
+                                    </div>
+                                    <div className="flex justify-between text-lg">
+                                      <span className="text-muted-foreground">Tax Total:</span>
+                                      <span className="font-semibold">₹{totals.taxTotal.toFixed(2)}</span>
+                                    </div>
+                                    
+                                    {totals.taxBreakdown.length > 0 && (
+                                      <div className="pl-4 space-y-1">
+                                        {totals.taxBreakdown.map((tb, idx) => (
+                                          <div key={idx} className="flex justify-between text-sm text-muted-foreground">
+                                            <span>Tax @ {tb.taxRate}%:</span>
+                                            <span>₹{tb.taxAmount.toFixed(2)}</span>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+                                    
+                                    <Separator />
+                                    <div className="flex justify-between text-2xl">
+                                      <span className="font-bold">Grand Total:</span>
+                                      <span className="font-bold text-primary">₹{grandTotal.toFixed(2)}</span>
+                                    </div>
+                                  </div>
+                                </CardContent>
+                              </Card>
+                            </>
+                          )}
+                        </div>
+                      </CardContent>
                     )}
-                    
-                    <Separator />
-                    <div className="flex justify-between text-2xl">
-                      <span className="font-bold">Grand Total:</span>
-                      <span className="font-bold text-primary">₹{grandTotal.toFixed(2)}</span>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </>
+                  </Card>
+                );
+              })}
+            </div>
           )}
         </motion.div>
       </main>
