@@ -385,7 +385,7 @@ export default function Calculator() {
                   <Card key={invoice.id}>
                     <CardHeader className="pb-3">
                       <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3 flex-1">
+                        <div className="flex items-center gap-3">
                           <Button
                             variant="ghost"
                             size="sm"
@@ -397,17 +397,8 @@ export default function Calculator() {
                               <ChevronDown className="h-5 w-5" />
                             )}
                           </Button>
-                          <div className="flex-1">
-                            <Input
-                              value={invoice.name}
-                              onChange={(e) => {
-                                setInvoices(invoices.map(inv => 
-                                  inv.id === invoice.id ? { ...inv, name: e.target.value } : inv
-                                ));
-                              }}
-                              className="font-semibold text-lg h-9 max-w-xs"
-                              placeholder="Invoice name"
-                            />
+                          <div>
+                            <CardTitle>{invoice.name}</CardTitle>
                             <CardDescription>
                               {invoice.lineItems.length} item(s) • Grand Total: ₹{grandTotal.toFixed(2)}
                             </CardDescription>
