@@ -177,6 +177,15 @@ export default function Calculator() {
 
     setIsSaving(true);
     try {
+      // Calculate results first
+      const calculatedResults = calculateResults();
+      const calculatedTotals = calculateInvoiceTotals(calculatedResults.map(r => ({
+        netTaxable: r.netTaxable,
+        taxAmount: r.taxAmount,
+        taxRate: r.taxRate,
+      })));
+      const calculatedGrandTotal = roundToTwo(calculatedTotals.netTaxableTotal + calculatedTotals.taxTotal);
+
       // Create invoice
       const invoiceId = await createInvoice({
         customerName: "Quick Calculation",
@@ -186,9 +195,9 @@ export default function Calculator() {
       });
 
       // Save each line item
-      for (let i = 0; i < results.length; i++) {
+      for (let i = 0; i < calculatedResults.length; i++) {
         const item = lineItems[i];
-        const result = results[i];
+        const result = calculatedResults[i];
         
         await createInvoiceItem({
           invoiceId,
@@ -225,11 +234,11 @@ export default function Calculator() {
       // Update invoice totals
       await updateInvoiceTotals({
         invoiceId,
-        netTaxableTotal: totals.netTaxableTotal,
-        taxTotal: totals.taxTotal,
+        netTaxableTotal: calculatedTotals.netTaxableTotal,
+        taxTotal: calculatedTotals.taxTotal,
         roundOffAdjustment: 0,
-        grandTotal,
-        taxBreakdown: totals.taxBreakdown,
+        grandTotal: calculatedGrandTotal,
+        taxBreakdown: calculatedTotals.taxBreakdown,
       });
 
       toast.success("Calculation saved successfully!");
