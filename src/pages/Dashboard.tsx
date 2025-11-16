@@ -53,6 +53,9 @@ export default function Dashboard() {
   const pendingUsers = useQuery(api.userApprovals.listPendingUsers, isSuperAdmin ? {} : "skip");
   const approveUser = useMutation(api.userApprovals.approveUser);
   const rejectUser = useMutation(api.userApprovals.rejectUser);
+  const allUsers = useQuery(api.userApprovals.listAllUsers, isSuperAdmin ? {} : "skip");
+  const elevateToCoreAdmin = useMutation(api.userApprovals.elevateToCoreAdmin);
+  const revokeCoreAdmin = useMutation(api.userApprovals.revokeCoreAdmin);
 
   useEffect(() => {
     if (user === null) {
@@ -468,82 +471,76 @@ export default function Dashboard() {
           )}
 
           {/* User Management - Super Admin Only */}
-          {isSuperAdmin && (() => {
-            const allUsers = useQuery(api.userApprovals.listAllUsers, {});
-            const elevateToCoreAdmin = useMutation(api.userApprovals.elevateToCoreAdmin);
-            const revokeCoreAdmin = useMutation(api.userApprovals.revokeCoreAdmin);
-
-            return (
-              <Card>
-                <CardHeader>
-                  <CardTitle>User Management</CardTitle>
-                  <CardDescription>
-                    {allUsers === undefined ? "Loading..." : 
-                     allUsers.length === 0 ? "No approved users yet" : 
-                     `${allUsers.length} approved user(s)`}
-                  </CardDescription>
-                </CardHeader>
-                {allUsers && allUsers.length > 0 && (
-                  <CardContent>
-                    <div className="space-y-3">
-                      {allUsers.map((approvedUser) => (
-                        <div key={approvedUser._id} className="flex items-center justify-between p-4 border rounded-lg">
-                          <div className="flex items-center gap-3">
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <p className="font-semibold">{approvedUser.name || approvedUser.email || "Unknown User"}</p>
-                                {approvedUser.isCoreAdmin && (
-                                  <Shield className="h-4 w-4 text-primary" />
-                                )}
-                              </div>
-                              <p className="text-sm text-muted-foreground">{approvedUser.email}</p>
-                              <p className="text-xs text-muted-foreground capitalize">
-                                Role: {approvedUser.role} {approvedUser.isCoreAdmin ? "• Core Admin" : ""}
-                              </p>
+          {isSuperAdmin && allUsers && (
+            <Card>
+              <CardHeader>
+                <CardTitle>User Management</CardTitle>
+                <CardDescription>
+                  {allUsers === undefined ? "Loading..." : 
+                   allUsers.length === 0 ? "No approved users yet" : 
+                   `${allUsers.length} approved user(s)`}
+                </CardDescription>
+              </CardHeader>
+              {allUsers && allUsers.length > 0 && (
+                <CardContent>
+                  <div className="space-y-3">
+                    {allUsers.map((approvedUser) => (
+                      <div key={approvedUser._id} className="flex items-center justify-between p-4 border rounded-lg">
+                        <div className="flex items-center gap-3">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <p className="font-semibold">{approvedUser.name || approvedUser.email || "Unknown User"}</p>
+                              {approvedUser.isCoreAdmin && (
+                                <Shield className="h-4 w-4 text-primary" />
+                              )}
                             </div>
-                          </div>
-                          <div className="flex gap-2">
-                            {!approvedUser.isCoreAdmin ? (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={async () => {
-                                  try {
-                                    await elevateToCoreAdmin({ userId: approvedUser._id });
-                                    toast.success("User elevated to Core Admin");
-                                  } catch (error) {
-                                    toast.error("Failed to elevate user");
-                                  }
-                                }}
-                              >
-                                <Shield className="h-4 w-4 mr-2" />
-                                Make Core Admin
-                              </Button>
-                            ) : (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={async () => {
-                                  try {
-                                    await revokeCoreAdmin({ userId: approvedUser._id });
-                                    toast.success("Core Admin status revoked");
-                                  } catch (error) {
-                                    toast.error("Failed to revoke status");
-                                  }
-                                }}
-                              >
-                                Revoke Core Admin
-                              </Button>
-                            )}
+                            <p className="text-sm text-muted-foreground">{approvedUser.email}</p>
+                            <p className="text-xs text-muted-foreground capitalize">
+                              Role: {approvedUser.role} {approvedUser.isCoreAdmin ? "• Core Admin" : ""}
+                            </p>
                           </div>
                         </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                )}
-              </Card>
-            );
-          })()}
+                        <div className="flex gap-2">
+                          {!approvedUser.isCoreAdmin ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={async () => {
+                                try {
+                                  await elevateToCoreAdmin({ userId: approvedUser._id });
+                                  toast.success("User elevated to Core Admin");
+                                } catch (error) {
+                                  toast.error("Failed to elevate user");
+                                }
+                              }}
+                            >
+                              <Shield className="h-4 w-4 mr-2" />
+                              Make Core Admin
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={async () => {
+                                try {
+                                  await revokeCoreAdmin({ userId: approvedUser._id });
+                                  toast.success("Core Admin status revoked");
+                                } catch (error) {
+                                  toast.error("Failed to revoke status");
+                                }
+                              }}
+                            >
+                              Revoke Core Admin
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              )}
+            </Card>
+          )}
 
           {/* Super Admin: All Workspaces View */}
           {isSuperAdmin && allWorkspaces && allWorkspaces.length > 0 && (
