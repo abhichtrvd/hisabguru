@@ -301,7 +301,10 @@ export default function Calculator() {
                             type="number"
                             step="0.01"
                             value={item.mrp || ""}
-                            onChange={(e) => updateLineItem(item.id, { mrp: parseFloat(e.target.value) || 0 })}
+                            onChange={(e) => {
+                              const val = e.target.value === "" ? 0 : Number(e.target.value);
+                              updateLineItem(item.id, { mrp: val });
+                            }}
                             placeholder="0.00"
                           />
                         </div>
@@ -310,7 +313,10 @@ export default function Calculator() {
                           <Input
                             type="number"
                             value={item.qty || ""}
-                            onChange={(e) => updateLineItem(item.id, { qty: parseInt(e.target.value) || 0 })}
+                            onChange={(e) => {
+                              const val = e.target.value === "" ? 0 : parseInt(e.target.value, 10);
+                              updateLineItem(item.id, { qty: val });
+                            }}
                             placeholder="1"
                           />
                         </div>
@@ -346,7 +352,7 @@ export default function Calculator() {
                                 : item.dealerDiscountAmount || ""
                             }
                             onChange={(e) => {
-                              const val = parseFloat(e.target.value) || 0;
+                              const val = e.target.value === "" ? 0 : Number(e.target.value);
                               updateLineItem(item.id, 
                                 item.dealerDiscountType === "percent"
                                   ? { dealerDiscountPct: val }
@@ -388,7 +394,7 @@ export default function Calculator() {
                                 : item.schemeDiscAmount || ""
                             }
                             onChange={(e) => {
-                              const val = parseFloat(e.target.value) || 0;
+                              const val = e.target.value === "" ? 0 : Number(e.target.value);
                               updateLineItem(item.id, 
                                 item.schemeDiscType === "percent"
                                   ? { schemeDiscPct: val }
@@ -432,7 +438,7 @@ export default function Calculator() {
                                     : item.additionalDiscAmount || ""
                                 }
                                 onChange={(e) => {
-                                  const val = parseFloat(e.target.value) || 0;
+                                  const val = e.target.value === "" ? 0 : Number(e.target.value);
                                   updateLineItem(item.id, 
                                     item.additionalDiscType === "percent"
                                       ? { additionalDiscPct: val }
@@ -450,7 +456,10 @@ export default function Calculator() {
                               type="number"
                               step="0.01"
                               value={item.targetNetTaxable || ""}
-                              onChange={(e) => updateLineItem(item.id, { targetNetTaxable: parseFloat(e.target.value) || 0 })}
+                              onChange={(e) => {
+                                const val = e.target.value === "" ? 0 : Number(e.target.value);
+                                updateLineItem(item.id, { targetNetTaxable: val });
+                              }}
                               placeholder="Enter net taxable to calculate discount"
                               className="border-primary"
                             />
@@ -467,7 +476,10 @@ export default function Calculator() {
                             type="number"
                             step="0.01"
                             value={item.taxRate || ""}
-                            onChange={(e) => updateLineItem(item.id, { taxRate: parseFloat(e.target.value) || 0 })}
+                            onChange={(e) => {
+                              const val = e.target.value === "" ? 0 : Number(e.target.value);
+                              updateLineItem(item.id, { taxRate: val });
+                            }}
                             placeholder="5"
                           />
                         </div>
@@ -477,7 +489,10 @@ export default function Calculator() {
                             type="number"
                             step="0.01"
                             value={item.profitMarginPct || ""}
-                            onChange={(e) => updateLineItem(item.id, { profitMarginPct: parseFloat(e.target.value) || undefined })}
+                            onChange={(e) => {
+                              const val = e.target.value === "" ? undefined : Number(e.target.value);
+                              updateLineItem(item.id, { profitMarginPct: val });
+                            }}
                             placeholder="Optional"
                           />
                         </div>
