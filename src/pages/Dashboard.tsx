@@ -20,7 +20,6 @@ export default function Dashboard() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   
-  // Define isSuperAdmin early before using it in queries
   const isSuperAdmin = user?.email === "abhichtrvd@gmail.com";
   
   const workspace = useQuery(api.workspaces.getCurrent, {});
@@ -33,6 +32,9 @@ export default function Dashboard() {
   const switchWorkspace = useMutation(api.workspaces.switchWorkspace);
   const resetWorkspaceData = useMutation(api.workspaces.resetWorkspaceData);
   const updateCompanyName = useMutation(api.workspaces.updateCompanyName);
+  const suspendWorkspace = useMutation(api.workspaces.suspendWorkspace);
+  const activateWorkspace = useMutation(api.workspaces.activateWorkspace);
+  const deleteWorkspace = useMutation(api.workspaces.deleteWorkspace);
   
   const [selectedInvoice, setSelectedInvoice] = useState<string | null>(null);
   const [isResetting, setIsResetting] = useState(false);
@@ -56,6 +58,34 @@ export default function Dashboard() {
   const allUsers = useQuery(api.userApprovals.listAllUsers, isSuperAdmin ? {} : "skip");
   const elevateToCoreAdmin = useMutation(api.userApprovals.elevateToCoreAdmin);
   const revokeCoreAdmin = useMutation(api.userApprovals.revokeCoreAdmin);
+
+  const handleSuspendWorkspace = async (workspaceId: string) => {
+    try {
+      await suspendWorkspace({ workspaceId: workspaceId as any });
+      toast.success("Workspace suspended successfully");
+    } catch (error) {
+      toast.error("Failed to suspend workspace");
+    }
+  };
+
+  const handleActivateWorkspace = async (workspaceId: string) => {
+    try {
+      await activateWorkspace({ workspaceId: workspaceId as any });
+      toast.success("Workspace activated successfully");
+    } catch (error) {
+      toast.error("Failed to activate workspace");
+    }
+  };
+
+  const handleDeleteWorkspace = async (workspaceId: string) => {
+    try {
+      await deleteWorkspace({ workspaceId: workspaceId as any });
+      toast.success("Workspace deleted successfully");
+      setSelectedWorkspaceId(null);
+    } catch (error) {
+      toast.error("Failed to delete workspace");
+    }
+  };
 
   useEffect(() => {
     if (user === null) {
@@ -542,35 +572,89 @@ export default function Dashboard() {
             </Card>
           )}
 
-          {/* Super Admin: All Workspaces View */}
+          {/* Super Admin: All Workspaces View with Actions */}
           {isSuperAdmin && allWorkspaces && allWorkspaces.length > 0 && (
             <Card>
               <CardHeader>
                 <CardTitle>All Company Accounts</CardTitle>
-                <CardDescription>Select a company to view their saved calculations</CardDescription>
+                <CardDescription>Manage all company workspaces</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="flex-1">
-                  <Label htmlFor="company-select">Select Company</Label>
-                  <Select
-                    value={selectedWorkspaceId || ""}
-                    onValueChange={(value) => {
-                      if (value) {
-                        setSelectedWorkspaceId(value);
-                      }
-                    }}
-                  >
-                    <SelectTrigger id="company-select">
-                      <SelectValue placeholder="Choose a company..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {allWorkspaces.map((ws) => (
-                        <SelectItem key={ws._id} value={ws._id}>
-                          {ws.companyName || ws.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                <div className="space-y-3">
+                  {allWorkspaces.map((ws) => (
+                    <div key={ws._id} className="flex items-center justify-between p-4 border rounded-lg">
+                      <div className="flex-1">
+                        <p className="font-semibold">{ws.companyName || ws.name}</p>
+                        <p className="text-sm text-muted-foreground capitalize">
+                          {ws.plan} plan • {ws.isActive ? "Active" : "Suspended"}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setSelectedWorkspaceId(ws._id)}
+                        >
+                          View Data
+                        </Button>
+                        {ws.isActive ? (
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button variant="outline" size="sm">
+                                Suspend
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Suspend Workspace?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  This will deactivate the workspace. Users won't be able to access it until reactivated.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction onClick={() => handleSuspendWorkspace(ws._id)}>
+                                  Suspend
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        ) : (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleActivateWorkspace(ws._id)}
+                          >
+                            Activate
+                          </Button>
+                        )}
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button variant="destructive" size="sm">
+                              Delete
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Delete Workspace Permanently?</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                This action cannot be undone. This will permanently delete the workspace and all associated data including invoices, customers, products, and members.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction 
+                                onClick={() => handleDeleteWorkspace(ws._id)}
+                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                              >
+                                Delete Permanently
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </CardContent>
             </Card>

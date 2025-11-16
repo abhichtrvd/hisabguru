@@ -343,3 +343,114 @@ export const resetWorkspaceData = mutation({
     return { success: true, message: "Workspace data reset successfully" };
   },
 });
+
+export const suspendWorkspace = mutation({
+  args: {
+    workspaceId: v.id("workspaces"),
+  },
+  handler: async (ctx, args) => {
+    const user = await getCurrentUser(ctx);
+    if (!user || user.email !== "abhichtrvd@gmail.com") {
+      throw new Error("Only super admin can suspend workspaces");
+    }
+
+    await ctx.db.patch(args.workspaceId, {
+      isActive: false,
+    });
+
+    return { success: true, message: "Workspace suspended successfully" };
+  },
+});
+
+export const activateWorkspace = mutation({
+  args: {
+    workspaceId: v.id("workspaces"),
+  },
+  handler: async (ctx, args) => {
+    const user = await getCurrentUser(ctx);
+    if (!user || user.email !== "abhichtrvd@gmail.com") {
+      throw new Error("Only super admin can activate workspaces");
+    }
+
+    await ctx.db.patch(args.workspaceId, {
+      isActive: true,
+    });
+
+    return { success: true, message: "Workspace activated successfully" };
+  },
+});
+
+export const deleteWorkspace = mutation({
+  args: {
+    workspaceId: v.id("workspaces"),
+  },
+  handler: async (ctx, args) => {
+    const user = await getCurrentUser(ctx);
+    if (!user || user.email !== "abhichtrvd@gmail.com") {
+      throw new Error("Only super admin can delete workspaces");
+    }
+
+    // Delete all invoices and their items
+    const invoices = await ctx.db
+      .query("invoices")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", args.workspaceId))
+      .collect();
+
+    for (const invoice of invoices) {
+      const items = await ctx.db
+        .query("invoiceItems")
+        .withIndex("by_invoice", (q) => q.eq("invoiceId", invoice._id))
+        .collect();
+      
+      for (const item of items) {
+        await ctx.db.delete(item._id);
+      }
+
+      const history = await ctx.db
+        .query("invoiceHistory")
+        .withIndex("by_invoice", (q) => q.eq("invoiceId", invoice._id))
+        .collect();
+      
+      for (const h of history) {
+        await ctx.db.delete(h._id);
+      }
+
+      await ctx.db.delete(invoice._id);
+    }
+
+    // Delete all customers
+    const customers = await ctx.db
+      .query("customers")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", args.workspaceId))
+      .collect();
+
+    for (const customer of customers) {
+      await ctx.db.delete(customer._id);
+    }
+
+    // Delete all products
+    const products = await ctx.db
+      .query("products")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", args.workspaceId))
+      .collect();
+
+    for (const product of products) {
+      await ctx.db.delete(product._id);
+    }
+
+    // Delete all workspace members
+    const members = await ctx.db
+      .query("workspaceMembers")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", args.workspaceId))
+      .collect();
+
+    for (const member of members) {
+      await ctx.db.delete(member._id);
+    }
+
+    // Delete the workspace itself
+    await ctx.db.delete(args.workspaceId);
+
+    return { success: true, message: "Workspace deleted successfully" };
+  },
+});
