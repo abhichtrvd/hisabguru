@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 import { useState } from "react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
 export default function Dashboard() {
   const { user, signOut } = useAuth();
@@ -22,8 +23,10 @@ export default function Dashboard() {
   const products = useQuery(api.products.list, {});
   const members = useQuery(api.workspaces.getMembers, workspace?._id ? { workspaceId: workspace._id } : "skip");
   const switchWorkspace = useMutation(api.workspaces.switchWorkspace);
+  const resetWorkspaceData = useMutation(api.workspaces.resetWorkspaceData);
   
   const [selectedInvoice, setSelectedInvoice] = useState<string | null>(null);
+  const [isResetting, setIsResetting] = useState(false);
   const invoiceItems = useQuery(
     api.invoiceItems.listByInvoice,
     selectedInvoice ? { invoiceId: selectedInvoice as any } : "skip"
@@ -57,6 +60,20 @@ export default function Dashboard() {
     }
   };
 
+  const handleResetWorkspace = async () => {
+    if (!workspace?._id) return;
+    
+    setIsResetting(true);
+    try {
+      await resetWorkspaceData({ workspaceId: workspace._id });
+      toast.success("Workspace data reset successfully");
+    } catch (error) {
+      toast.error("Failed to reset workspace data");
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
@@ -81,6 +98,27 @@ export default function Dashboard() {
             <Button variant="outline" size="sm" onClick={() => navigate("/calculator")}>
               Go to Calculator
             </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="destructive" size="sm">
+                  Reset Workspace
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This action cannot be undone. This will permanently delete all invoices, customers, and products from this workspace.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleResetWorkspace} disabled={isResetting}>
+                    {isResetting ? "Resetting..." : "Reset Workspace"}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
             <Button variant="outline" size="sm" onClick={() => signOut()}>
               Sign Out
             </Button>

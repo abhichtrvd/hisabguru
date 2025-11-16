@@ -184,3 +184,78 @@ export const getMembers = query({
     return members;
   },
 });
+
+export const resetWorkspaceData = mutation({
+  args: {
+    workspaceId: v.id("workspaces"),
+  },
+  handler: async (ctx, args) => {
+    const user = await getCurrentUser(ctx);
+    if (!user) throw new Error("Not authenticated");
+
+    // Verify user is admin of this workspace
+    const membership = await ctx.db
+      .query("workspaceMembers")
+      .withIndex("by_workspace_and_user", (q) =>
+        q.eq("workspaceId", args.workspaceId).eq("userId", user._id)
+      )
+      .first();
+
+    if (!membership || membership.role !== "admin") {
+      throw new Error("Only admins can reset workspace data");
+    }
+
+    // Delete all invoices and their items
+    const invoices = await ctx.db
+      .query("invoices")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", args.workspaceId))
+      .collect();
+
+    for (const invoice of invoices) {
+      // Delete invoice items
+      const items = await ctx.db
+        .query("invoiceItems")
+        .withIndex("by_invoice", (q) => q.eq("invoiceId", invoice._id))
+        .collect();
+      
+      for (const item of items) {
+        await ctx.db.delete(item._id);
+      }
+
+      // Delete invoice history
+      const history = await ctx.db
+        .query("invoiceHistory")
+        .withIndex("by_invoice", (q) => q.eq("invoiceId", invoice._id))
+        .collect();
+      
+      for (const h of history) {
+        await ctx.db.delete(h._id);
+      }
+
+      // Delete invoice
+      await ctx.db.delete(invoice._id);
+    }
+
+    // Delete all customers
+    const customers = await ctx.db
+      .query("customers")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", args.workspaceId))
+      .collect();
+
+    for (const customer of customers) {
+      await ctx.db.delete(customer._id);
+    }
+
+    // Delete all products
+    const products = await ctx.db
+      .query("products")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", args.workspaceId))
+      .collect();
+
+    for (const product of products) {
+      await ctx.db.delete(product._id);
+    }
+
+    return { success: true, message: "Workspace data reset successfully" };
+  },
+});
