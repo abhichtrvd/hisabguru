@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/hooks/use-auth";
 import { calculateLineItem, calculateInvoiceTotals, roundToTwo, calculateDP, calculateInferredAdditionalDiscount } from "@/utils/invoiceCalculations";
-import { Plus, Trash2, Calculator as CalcIcon, Settings, Loader2, FileText, Search } from "lucide-react";
+import { Plus, Trash2, Calculator as CalcIcon, Settings, Loader2, FileText } from "lucide-react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router";
 import { useState } from "react";
@@ -43,7 +43,6 @@ export default function Calculator() {
   const [enableCgstSgst, setEnableCgstSgst] = useState(true);
   const [lineItems, setLineItems] = useState<LineItem[]>([]);
   const [isSaving, setIsSaving] = useState(false);
-  const [companyName, setCompanyName] = useState("");
   
   const createInvoice = useMutation(api.invoices.create);
   const createInvoiceItem = useMutation(api.invoiceItems.create);
@@ -176,12 +175,6 @@ export default function Calculator() {
       return;
     }
 
-    // Validate company name
-    if (!companyName.trim()) {
-      toast.error("Company name is required");
-      return;
-    }
-
     // Validate that all items have product name and pack size
     const invalidItems = lineItems.filter(item => !item.productName.trim() || !item.packSize.trim());
     if (invalidItems.length > 0) {
@@ -200,9 +193,9 @@ export default function Calculator() {
       })));
       const calculatedGrandTotal = roundToTwo(calculatedTotals.netTaxableTotal + calculatedTotals.taxTotal);
 
-      // Create invoice with company name
+      // Create invoice
       const invoiceId = await createInvoice({
-        customerName: companyName.trim(),
+        customerName: "Quick Calculation",
         invoiceDate: Date.now(),
         currency: "INR",
         notes: "Saved from calculator",
@@ -257,7 +250,6 @@ export default function Calculator() {
 
       toast.success("Calculation saved successfully!");
       clearAll();
-      setCompanyName("");
     } catch (error) {
       toast.error("Failed to save calculation");
       console.error(error);
@@ -318,29 +310,9 @@ export default function Calculator() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
         >
-          {/* Company Name Input */}
-          <Card className="mb-6">
-            <CardHeader>
-              <CardTitle>Company Information</CardTitle>
-              <CardDescription>Enter company name (required for saving)</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="max-w-md">
-                <Label htmlFor="company-name">Company Name *</Label>
-                <Input
-                  id="company-name"
-                  value={companyName}
-                  onChange={(e) => setCompanyName(e.target.value)}
-                  placeholder="Enter company or firm name"
-                  className="mt-2"
-                />
-              </div>
-            </CardContent>
-          </Card>
-
           {/* Controls */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center gap-4">
               <Button onClick={addLineItem} size="lg">
                 <Plus className="h-4 w-4 mr-2" />
                 Add Line Item

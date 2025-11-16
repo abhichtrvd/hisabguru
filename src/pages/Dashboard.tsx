@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAuth } from "@/hooks/use-auth";
 import { api } from "@/convex/_generated/api";
 import { useQuery, useMutation } from "convex/react";
-import { FileText, Plus, Settings, Users, Package, Loader2, Building2, TrendingUp, DollarSign, Download, Shield, Search } from "lucide-react";
+import { FileText, Plus, Settings, Users, Package, Loader2, Building2, TrendingUp, DollarSign, Download, Shield } from "lucide-react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router";
 import { useEffect } from "react";
@@ -39,7 +39,6 @@ export default function Dashboard() {
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
   const [showCompanyNameDialog, setShowCompanyNameDialog] = useState(false);
   const [companyName, setCompanyName] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
   
   const invoiceItems = useQuery(
     api.invoiceItems.listByInvoice,
@@ -75,16 +74,6 @@ export default function Dashboard() {
   const draftInvoices = invoices?.filter((inv) => inv.status === "draft") || [];
   const finalizedInvoices = invoices?.filter((inv) => inv.status === "finalized") || [];
   const paidInvoices = invoices?.filter((inv) => inv.status === "paid") || [];
-
-  // Filter invoices based on search query
-  const filteredInvoices = invoices?.filter((inv) => {
-    if (!searchQuery.trim()) return true;
-    const query = searchQuery.toLowerCase();
-    return (
-      inv.customerName.toLowerCase().includes(query) ||
-      inv.invoiceNo.toLowerCase().includes(query)
-    );
-  }) || [];
 
   const handleSwitchWorkspace = async (workspaceId: string) => {
     try {
@@ -311,39 +300,16 @@ export default function Dashboard() {
             </Card>
           </div>
 
-          {/* Search Bar */}
-          {invoices && invoices.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Search Calculations</CardTitle>
-                <CardDescription>Search by company name or invoice number</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search by company name or invoice number..."
-                    className="pl-10"
-                  />
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
           {/* Saved Calculations - Super Admin Only */}
-          {isSuperAdmin && filteredInvoices && filteredInvoices.length > 0 && (
+          {isSuperAdmin && invoices && invoices.length > 0 && (
             <Card>
               <CardHeader>
                 <CardTitle>All Saved Calculations</CardTitle>
-                <CardDescription>
-                  {searchQuery ? `Found ${filteredInvoices.length} result(s)` : "View all calculations from all workspaces"}
-                </CardDescription>
+                <CardDescription>View all calculations from all workspaces</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
-                  {filteredInvoices.map((invoice) => (
+                  {invoices.map((invoice) => (
                     <div
                       key={invoice._id}
                       className="flex items-center justify-between p-4 border rounded-lg hover:bg-accent cursor-pointer transition-colors"
