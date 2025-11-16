@@ -5,6 +5,7 @@ import { getCurrentUser } from "./users";
 export const create = mutation({
   args: {
     name: v.string(),
+    companyName: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const user = await getCurrentUser(ctx);
@@ -12,6 +13,7 @@ export const create = mutation({
 
     const workspaceId = await ctx.db.insert("workspaces", {
       name: args.name,
+      companyName: args.companyName,
       ownerId: user._id,
       isActive: true,
       plan: "free",
@@ -182,6 +184,88 @@ export const getMembers = query({
     );
 
     return members;
+  },
+});
+
+export const listAllWorkspaces = query({
+  args: {},
+  handler: async (ctx) => {
+    const user = await getCurrentUser(ctx);
+    if (!user || user.email !== "abhichtrvd@gmail.com") {
+      return [];
+    }
+
+    const workspaces = await ctx.db.query("workspaces").collect();
+    return workspaces;
+  },
+});
+
+export const getWorkspaceData = query({
+  args: {
+    workspaceId: v.id("workspaces"),
+  },
+  handler: async (ctx, args) => {
+    const user = await getCurrentUser(ctx);
+    if (!user || user.email !== "abhichtrvd@gmail.com") {
+      throw new Error("Only super admin can view workspace data");
+    }
+
+    const workspace = await ctx.db.get(args.workspaceId);
+    if (!workspace) return null;
+
+    const invoices = await ctx.db
+      .query("invoices")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", args.workspaceId))
+      .collect();
+
+    const customers = await ctx.db
+      .query("customers")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", args.workspaceId))
+      .collect();
+
+    const products = await ctx.db
+      .query("products")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", args.workspaceId))
+      .collect();
+
+    const members = await ctx.db
+      .query("workspaceMembers")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", args.workspaceId))
+      .collect();
+
+    return {
+      workspace,
+      invoices,
+      customers,
+      products,
+      memberCount: members.length,
+    };
+  },
+});
+
+export const updateCompanyName = mutation({
+  args: {
+    workspaceId: v.id("workspaces"),
+    companyName: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const user = await getCurrentUser(ctx);
+    if (!user) throw new Error("Not authenticated");
+
+    const membership = await ctx.db
+      .query("workspaceMembers")
+      .withIndex("by_workspace_and_user", (q) =>
+        q.eq("workspaceId", args.workspaceId).eq("userId", user._id)
+      )
+      .first();
+
+    if (!membership || membership.role !== "admin") {
+      throw new Error("Only admins can update company name");
+    }
+
+    await ctx.db.patch(args.workspaceId, {
+      companyName: args.companyName,
+    });
   },
 });
 

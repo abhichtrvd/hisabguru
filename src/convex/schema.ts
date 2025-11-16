@@ -52,6 +52,7 @@ const schema = defineSchema(
     // Workspaces for multi-tenancy
     workspaces: defineTable({
       name: v.string(),
+      companyName: v.optional(v.string()),
       ownerId: v.id("users"),
       isActive: v.boolean(),
       plan: v.union(v.literal("free"), v.literal("pro"), v.literal("enterprise")),

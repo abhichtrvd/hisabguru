@@ -10,33 +10,46 @@ import { useEffect } from "react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
 export default function Dashboard() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
+  
+  // Define isSuperAdmin early and call all hooks unconditionally BEFORE any returns
+  const isSuperAdmin = user?.email === "abhichtrvd@gmail.com";
+  
   const workspace = useQuery(api.workspaces.getCurrent, {});
   const workspaces = useQuery(api.workspaces.list, {});
+  const allWorkspaces = useQuery(api.workspaces.listAllWorkspaces, isSuperAdmin ? {} : "skip");
   const invoices = useQuery(api.invoices.list, {});
   const customers = useQuery(api.customers.list, {});
   const products = useQuery(api.products.list, {});
   const members = useQuery(api.workspaces.getMembers, workspace?._id ? { workspaceId: workspace._id } : "skip");
   const switchWorkspace = useMutation(api.workspaces.switchWorkspace);
   const resetWorkspaceData = useMutation(api.workspaces.resetWorkspaceData);
+  const updateCompanyName = useMutation(api.workspaces.updateCompanyName);
+  const pendingUsers = useQuery(api.userApprovals.listPendingUsers, isSuperAdmin ? {} : "skip");
+  const approveUser = useMutation(api.userApprovals.approveUser);
+  const rejectUser = useMutation(api.userApprovals.rejectUser);
   
   const [selectedInvoice, setSelectedInvoice] = useState<string | null>(null);
   const [isResetting, setIsResetting] = useState(false);
+  const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
+  const [showCompanyNameDialog, setShowCompanyNameDialog] = useState(false);
+  const [companyName, setCompanyName] = useState("");
+  
   const invoiceItems = useQuery(
     api.invoiceItems.listByInvoice,
     selectedInvoice ? { invoiceId: selectedInvoice as any } : "skip"
   );
-
-  // Define isSuperAdmin early and call all hooks unconditionally BEFORE any returns
-  const isSuperAdmin = user?.email === "abhichtrvd@gmail.com";
-  const pendingUsers = useQuery(api.userApprovals.listPendingUsers, isSuperAdmin ? {} : "skip");
-  const approveUser = useMutation(api.userApprovals.approveUser);
-  const rejectUser = useMutation(api.userApprovals.rejectUser);
+  
+  const selectedWorkspaceData = useQuery(
+    api.workspaces.getWorkspaceData,
+    selectedWorkspaceId ? { workspaceId: selectedWorkspaceId as any } : "skip"
+  );
 
   useEffect(() => {
     if (user === null) {
@@ -76,6 +89,19 @@ export default function Dashboard() {
       toast.error("Failed to reset workspace data");
     } finally {
       setIsResetting(false);
+    }
+  };
+
+  const handleUpdateCompanyName = async () => {
+    if (!workspace?._id || !companyName.trim()) return;
+    
+    try {
+      await updateCompanyName({ workspaceId: workspace._id, companyName: companyName.trim() });
+      toast.success("Company name updated successfully");
+      setShowCompanyNameDialog(false);
+      setCompanyName("");
+    } catch (error) {
+      toast.error("Failed to update company name");
     }
   };
 
@@ -438,6 +464,35 @@ export default function Dashboard() {
             </Card>
           )}
 
+          {/* Super Admin: All Workspaces View */}
+          {isSuperAdmin && allWorkspaces && allWorkspaces.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>All Company Accounts</CardTitle>
+                <CardDescription>View data for all registered companies</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {allWorkspaces.map((ws) => (
+                    <Card
+                      key={ws._id}
+                      className="cursor-pointer transition-all hover:border-primary/50"
+                      onClick={() => setSelectedWorkspaceId(ws._id)}
+                    >
+                      <CardContent className="pt-6">
+                        <div>
+                          <p className="font-semibold">{ws.companyName || ws.name}</p>
+                          <p className="text-sm text-muted-foreground">Workspace: {ws.name}</p>
+                          <p className="text-xs text-muted-foreground capitalize">{ws.plan} plan</p>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           {/* Available Workspaces */}
           {workspaces && workspaces.length > 1 && (
             <Card>
@@ -476,6 +531,107 @@ export default function Dashboard() {
           )}
         </motion.div>
       </main>
+
+      {/* Company Name Dialog */}
+      <Dialog open={showCompanyNameDialog} onOpenChange={setShowCompanyNameDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Update Company Name</DialogTitle>
+            <DialogDescription>
+              Enter your company or firm name
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Input
+              value={companyName}
+              onChange={(e) => setCompanyName(e.target.value)}
+              placeholder="Enter company name"
+            />
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setShowCompanyNameDialog(false)}>
+                Cancel
+              </Button>
+              <Button onClick={handleUpdateCompanyName}>
+                Save
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Workspace Data Dialog (Super Admin) */}
+      <Dialog open={selectedWorkspaceId !== null} onOpenChange={(open) => !open && setSelectedWorkspaceId(null)}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Company Account Data</DialogTitle>
+            <DialogDescription>
+              {selectedWorkspaceData?.workspace?.companyName || selectedWorkspaceData?.workspace?.name}
+            </DialogDescription>
+          </DialogHeader>
+          {selectedWorkspaceData === undefined ? (
+            <div className="flex justify-center py-8">
+              <Loader2 className="h-8 w-8 animate-spin" />
+            </div>
+          ) : selectedWorkspaceData ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <Card>
+                  <CardContent className="pt-6">
+                    <p className="text-sm text-muted-foreground">Invoices</p>
+                    <p className="text-2xl font-bold">{selectedWorkspaceData.invoices.length}</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="pt-6">
+                    <p className="text-sm text-muted-foreground">Customers</p>
+                    <p className="text-2xl font-bold">{selectedWorkspaceData.customers.length}</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="pt-6">
+                    <p className="text-sm text-muted-foreground">Products</p>
+                    <p className="text-2xl font-bold">{selectedWorkspaceData.products.length}</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="pt-6">
+                    <p className="text-sm text-muted-foreground">Members</p>
+                    <p className="text-2xl font-bold">{selectedWorkspaceData.memberCount}</p>
+                  </CardContent>
+                </Card>
+              </div>
+              
+              <Card>
+                <CardHeader>
+                  <CardTitle>Recent Invoices</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {selectedWorkspaceData.invoices.length === 0 ? (
+                    <p className="text-center text-muted-foreground py-4">No invoices yet</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {selectedWorkspaceData.invoices.slice(0, 5).map((invoice) => (
+                        <div key={invoice._id} className="flex justify-between p-3 border rounded">
+                          <div>
+                            <p className="font-semibold">{invoice.invoiceNo}</p>
+                            <p className="text-sm text-muted-foreground">{invoice.customerName}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-semibold">₹{invoice.grandTotal.toFixed(2)}</p>
+                            <p className="text-sm text-muted-foreground capitalize">{invoice.status}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          ) : (
+            <div className="text-center py-8 text-muted-foreground">No data found</div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Calculation Details Dialog */}
       <Dialog open={selectedInvoice !== null} onOpenChange={(open) => !open && setSelectedInvoice(null)}>
