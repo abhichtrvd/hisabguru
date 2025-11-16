@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAuth } from "@/hooks/use-auth";
 import { api } from "@/convex/_generated/api";
 import { useQuery, useMutation } from "convex/react";
-import { FileText, Plus, Settings, Users, Package, Loader2, Building2, TrendingUp, DollarSign } from "lucide-react";
+import { FileText, Plus, Settings, Users, Package, Loader2, Building2, TrendingUp, DollarSign, Download } from "lucide-react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router";
 import { useEffect } from "react";
@@ -475,38 +475,27 @@ export default function Dashboard() {
                 <CardDescription>Select a company to view their saved calculations</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="flex gap-2 items-end">
-                  <div className="flex-1">
-                    <Label htmlFor="company-select">Select Company</Label>
-                    <Select
-                      value={selectedWorkspaceId || ""}
-                      onValueChange={(value) => setSelectedWorkspaceId(value)}
-                    >
-                      <SelectTrigger id="company-select">
-                        <SelectValue placeholder="Choose a company..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {allWorkspaces.map((ws) => (
-                          <SelectItem key={ws._id} value={ws._id}>
-                            {ws.companyName || ws.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Button
-                    onClick={() => {
-                      if (selectedWorkspaceId) {
-                        // Trigger the dialog by ensuring selectedWorkspaceId is set
-                        setSelectedWorkspaceId(selectedWorkspaceId);
-                      } else {
-                        toast.error("Please select a company first");
+                <div className="flex-1">
+                  <Label htmlFor="company-select">Select Company</Label>
+                  <Select
+                    value={selectedWorkspaceId || ""}
+                    onValueChange={(value) => {
+                      if (value) {
+                        setSelectedWorkspaceId(value);
                       }
                     }}
-                    disabled={!selectedWorkspaceId}
                   >
-                    View Data
-                  </Button>
+                    <SelectTrigger id="company-select">
+                      <SelectValue placeholder="Choose a company..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {allWorkspaces.map((ws) => (
+                        <SelectItem key={ws._id} value={ws._id}>
+                          {ws.companyName || ws.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </CardContent>
             </Card>
@@ -582,10 +571,38 @@ export default function Dashboard() {
       <Dialog open={selectedWorkspaceId !== null} onOpenChange={(open) => !open && setSelectedWorkspaceId(null)}>
         <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Company Account Data</DialogTitle>
-            <DialogDescription>
-              {selectedWorkspaceData?.workspace?.companyName || selectedWorkspaceData?.workspace?.name}
-            </DialogDescription>
+            <div className="flex items-center justify-between">
+              <div>
+                <DialogTitle>Company Account Data</DialogTitle>
+                <DialogDescription>
+                  {selectedWorkspaceData?.workspace?.companyName || selectedWorkspaceData?.workspace?.name}
+                </DialogDescription>
+              </div>
+              {selectedWorkspaceData && selectedWorkspaceData.invoices.length > 0 && (
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      toast.info("PDF download feature coming soon");
+                    }}
+                  >
+                    <Download className="h-4 w-4 mr-2" />
+                    PDF
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      toast.info("Excel download feature coming soon");
+                    }}
+                  >
+                    <Download className="h-4 w-4 mr-2" />
+                    Excel
+                  </Button>
+                </div>
+              )}
+            </div>
           </DialogHeader>
           {selectedWorkspaceData === undefined ? (
             <div className="flex justify-center py-8">
